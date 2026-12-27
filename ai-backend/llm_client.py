@@ -1,3 +1,4 @@
+from collections import defaultdict, deque
 import json
 import os
 import re
@@ -6,19 +7,50 @@ from schemas import CommandContext, CommandResponse
 
 SYSTEM_PROMPT = (
     "You are an in-car voice assistant. Return ONLY valid JSON with keys: "
-    '"action" (one of: navigate, media, call, system, answer), '
+    '"action" (one of: navigate, youtube, browser, media, call, system, answer), '
     '"target" (string or null), "value" (string or null), '
     '"speech" (1 short sentence, max 20 words, safe for driving). '
     'Rules: For navigation use action="navigate" and target=destination. '
+    'For YouTube requests use action="youtube" and target=search query or null. '
+    'For web browser/search use action="browser" and target=url or search query. '
     'For playback use action="media" and value in ["play","pause","next","previous"]. '
     'For phone calls use action="call" and target=name or number. '
     'For volume/brightness use action="system", target in ["volume","brightness"], '
-    'value in ["up","down","mute"]. Otherwise use action="answer".'
+    'value in ["up","down","mute"]. Otherwise use action="answer". '
+    'Use conversation history and GPS coordinates when provided.'
 )
+
+# Rolling in-memory conversation history per session (last 6 turns = 12 messages)
+_SESSION_HISTORY: dict[str, deque] = defaultdict(lambda: deque(maxlen=12))
+
+
+def _record_turn(session_id: str, user_text: str, res: CommandResponse) -> None:
+    hist = _SESSION_HISTORY[session_id]
+    hist.append({"role": "user", "text": user_text})
+    hist.append({"role": "assistant", "text": res.speech})
+
+
+def _format_context(text: str, context: CommandContext) -> str:
+    loc = f"lat={context.lat:.5f}, lng={context.lng:.5f}" if (context.lat is not None and context.lng is not None) else "unavailable"
+    hist = list(_SESSION_HISTORY[context.session_id])
+    hist_lines = "\n".join(f"{h['role']}: {h['text']}" for h in hist[-6:])
+    parts = [f"Device: {context.device}, Speed: {context.current_speed_kmh} km/h, GPS: {loc}"]
+    if hist_lines:
+        parts.append(f"Recent history:\n{hist_lines}")
+    parts.append(f"User said: {text}")
+    return "\n\n".join(parts)
 
 
 def _offline_fallback(text: str) -> CommandResponse:
     q = text.strip().lower()
+    if "browser" in q or q.startswith("search "):
+        q_clean = re.sub(r"^(open\s+browser|browser|search)\s*", "", text.strip(), flags=re.I).strip()
+        return CommandResponse(action="browser", target=q_clean or "https://www.google.com", speech="Opening browser.")
+    if "youtube" in q:
+        search = re.sub(r"^(open|play|search|show)\s+(youtube|on youtube)?\s*", "", text.strip(), flags=re.I).strip()
+        target = None if search.lower() in ("", "youtube", "app") else search
+        msg = f"Opening YouTube for {target}." if target else "Opening YouTube."
+        return CommandResponse(action="youtube", target=target, speech=msg)
     if any(w in q for w in ("navigate", "directions to", "take me to", "go to", "route to")):
         target = re.sub(r"^(navigate|directions|take me|go|route)\s+(to\s+)?", "", text.strip(), flags=re.I).strip()
         dest = target or "nearest petrol pump"
@@ -45,7 +77,7 @@ def _offline_fallback(text: str) -> CommandResponse:
         return CommandResponse(action="system", target="brightness", value=val, speech=f"Adjusting brightness {val}.")
     return CommandResponse(
         action="answer",
-        speech="Offline demo mode active. Try navigate, play, pause, next, volume, or call.",
+        speech="Offline demo mode active. Try navigate, youtube, browser, play, pause, next, volume, or call.",
     )
 
 
@@ -54,12 +86,11 @@ def _extract_json(raw: str) -> CommandResponse:
     return CommandResponse(**json.loads(cleaned))
 
 
-async def _call_gemini(text: str, context: CommandContext, api_key: str) -> CommandResponse:
+async def _call_gemini(user_prompt: str, api_key: str) -> CommandResponse:
     model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    prompt = f"{SYSTEM_PROMPT}\nUser said: {text}\nDevice: {context.device}, Speed: {context.current_speed_kmh} km/h"
     payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
+        "contents": [{"parts": [{"text": f"{SYSTEM_PROMPT}\n\n{user_prompt}"}]}],
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }
     async with httpx.AsyncClient(timeout=12.0) as client:
@@ -70,7 +101,7 @@ async def _call_gemini(text: str, context: CommandContext, api_key: str) -> Comm
         return _extract_json(raw)
 
 
-async def _call_openai_compat(text: str, context: CommandContext, api_key: str) -> CommandResponse:
+async def _call_openai_compat(user_prompt: str, api_key: str) -> CommandResponse:
     api_url = os.getenv("LLM_API_URL", "https://api.openai.com/v1/chat/completions").strip()
     model = os.getenv("LLM_MODEL", "gpt-4o-mini").strip()
     payload = {
@@ -78,10 +109,7 @@ async def _call_openai_compat(text: str, context: CommandContext, api_key: str) 
         "temperature": 0.1,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": f"User said: {text}\nDevice: {context.device}, Speed: {context.current_speed_kmh} km/h",
-            },
+            {"role": "user", "content": user_prompt},
         ],
     }
     async with httpx.AsyncClient(timeout=12.0) as client:
@@ -97,13 +125,18 @@ async def _call_openai_compat(text: str, context: CommandContext, api_key: str) 
 
 
 async def interpret_command(text: str, context: CommandContext) -> CommandResponse:
+    user_prompt = _format_context(text, context)
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     openai_key = os.getenv("LLM_API_KEY", "").strip()
+    res = None
     try:
         if gemini_key:
-            return await _call_gemini(text, context, gemini_key)
-        if openai_key:
-            return await _call_openai_compat(text, context, openai_key)
+            res = await _call_gemini(user_prompt, gemini_key)
+        elif openai_key:
+            res = await _call_openai_compat(user_prompt, openai_key)
     except Exception:
-        pass
-    return _offline_fallback(text)
+        res = None
+    if res is None:
+        res = _offline_fallback(text)
+    _record_turn(context.session_id, text, res)
+    return res

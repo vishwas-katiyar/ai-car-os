@@ -4,14 +4,15 @@
     android:layout_height="match_parent"
     android:background="@color/bg_dark"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
+    <!-- Top Cockpit HUD Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="8dp">
+        android:paddingBottom="10dp">
 
         <TextView
             android:id="@+id/tvClock"
@@ -19,7 +20,7 @@
             android:layout_height="wrap_content"
             android:text="12:00"
             android:textColor="@color/text_primary"
-            android:textSize="30sp"
+            android:textSize="32sp"
             android:textStyle="bold" />
 
         <TextView
@@ -30,183 +31,347 @@
             android:layout_weight="1"
             android:text="0 km/h"
             android:textColor="@color/accent_cyan"
-            android:textSize="24sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvCarStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@color/surface_card"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="5dp"
+            android:background="@drawable/bg_pill_status"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp"
             android:text="API: Checking..."
             android:textColor="@color/accent_green"
-            android:textSize="12sp" />
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Main Cockpit Split -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btnVoice"
+        <!-- Left Hero: AI Voice Co-Pilot Card -->
+        <LinearLayout
+            android:id="@+id/cardVoice"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="8dp"
-            android:layout_weight="1.15"
-            android:backgroundTint="@color/surface_card_active"
-            android:text="TAP TO TALK"
-            android:textAllCaps="false"
-            android:textColor="@color/accent_cyan"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_hero_voice"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="16dp">
 
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:contentDescription="Voice Assistant"
+                android:src="@drawable/ic_mic" />
+
+            <TextView
+                android:id="@+id/tvVoiceTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Tap to Talk"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvStatusMessage"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="2"
+                android:text="Ready for voice commands"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Right Side: Media Control Card + 2x2 App Dock -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="1.15"
             android:orientation="vertical">
 
+            <!-- Modern Media Control Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginBottom="6dp"
+                android:layout_marginBottom="10dp"
                 android:layout_weight="1"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="10dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="MEDIA CONTROL"
+                        android:textColor="@color/accent_cyan"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvMediaState"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Paused"
+                        android:textColor="@color/text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btnPrev"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_media_circle"
+                    android:contentDescription="Previous"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_prev" />
+
+                <ImageButton
+                    android:id="@+id/btnPlayPause"
+                    android:layout_width="58dp"
+                    android:layout_height="58dp"
+                    android:layout_marginHorizontal="10dp"
+                    android:background="@drawable/bg_play_circle"
+                    android:contentDescription="Play or Pause"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_play" />
+
+                <ImageButton
+                    android:id="@+id/btnNext"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_media_circle"
+                    android:contentDescription="Next"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_next" />
+            </LinearLayout>
+
+            <!-- Modern 2x2 App Dock: Maps, YouTube, Phone, Settings -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginBottom="8dp"
+                android:layout_weight="0.9"
                 android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnPrev"
+                <LinearLayout
+                    android:id="@+id/btnMaps"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_marginEnd="4dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:text="PREV"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:background="@drawable/bg_dock_tile"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnPlayPause"
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:contentDescription="Maps"
+                        android:src="@drawable/ic_maps" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="Maps"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/btnYouTube"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_marginHorizontal="2dp"
-                    android:layout_weight="1.2"
-                    android:backgroundTint="@color/surface_card"
-                    android:text="PLAY / PAUSE"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/btnNext"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="4dp"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:text="NEXT"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:background="@drawable/bg_dock_tile"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:contentDescription="YouTube"
+                        android:src="@drawable/ic_youtube" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="YouTube"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_weight="0.9"
                 android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnMaps"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:text="MAPS"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
-
-                <Button
+                <LinearLayout
                     android:id="@+id/btnPhone"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_marginHorizontal="2dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:text="PHONE"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:background="@drawable/bg_dock_tile"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="horizontal">
 
-                <Button
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="Phone"
+                        android:src="@drawable/ic_phone" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="Phone"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/btnBrowser"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginHorizontal="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_dock_tile"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="Browser"
+                        android:src="@drawable/ic_browser" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="Browser"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+
+                <LinearLayout
                     android:id="@+id/btnSettings"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_marginStart="4dp"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:text="SETTINGS"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:background="@drawable/bg_dock_tile"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="Settings"
+                        android:src="@drawable/ic_settings" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="Settings"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Collapsible Demo Preset Bar (toggled in Settings) -->
+    <!-- Collapsible Demo Preset Pills -->
     <LinearLayout
         android:id="@+id/demoPresetsRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:orientation="horizontal">
 
-        <Button
+        <TextView
             android:id="@+id/btnPresetNav"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="4dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:backgroundTint="@color/surface_card"
-            android:text="Demo: Petrol Pump"
-            android:textAllCaps="false"
+            android:background="@drawable/bg_pill_status"
+            android:gravity="center"
+            android:text="Navigate: Petrol Pump"
             android:textColor="@color/text_secondary"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
-        <Button
-            android:id="@+id/btnPresetNext"
+        <TextView
+            android:id="@+id/btnPresetYt"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_marginHorizontal="2dp"
+            android:layout_height="34dp"
+            android:layout_marginHorizontal="3dp"
             android:layout_weight="1"
-            android:backgroundTint="@color/surface_card"
-            android:text="Demo: Next Song"
-            android:textAllCaps="false"
+            android:background="@drawable/bg_pill_status"
+            android:gravity="center"
+            android:text="Open YouTube Music"
             android:textColor="@color/text_secondary"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
-        <Button
-            android:id="@+id/btnPresetVol"
+        <TextView
+            android:id="@+id/btnFindCar"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_marginStart="4dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:backgroundTint="@color/surface_card"
-            android:text="Demo: Volume Up"
-            android:textAllCaps="false"
+            android:background="@drawable/bg_pill_status"
+            android:gravity="center"
+            android:text="Find My Car"
             android:textColor="@color/text_secondary"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/tvStatusMessage"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:paddingTop="6dp"
-        android:singleLine="true"
-        android:text="@string/status_ready"
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp" />
 
 </LinearLayout>

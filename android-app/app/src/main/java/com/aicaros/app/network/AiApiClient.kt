@@ -21,8 +21,8 @@ data class AiCommandResult(
 class AiApiClient(private val baseUrlProvider: () -> String) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(18, TimeUnit.SECONDS)
         .build()
 
     fun checkHealth(onResult: (Boolean, String) -> Unit) {
@@ -44,15 +44,24 @@ class AiApiClient(private val baseUrlProvider: () -> String) {
     fun sendCommand(
         text: String,
         speedKmh: Int,
+        lat: Double? = null,
+        lng: Double? = null,
+        sessionId: String = "default",
         onSuccess: (AiCommandResult) -> Unit,
         onError: (String) -> Unit
     ) {
+        val ctx = JSONObject().apply {
+            put("device", "${Build.MANUFACTURER}_${Build.MODEL}")
+            put("session_id", sessionId)
+            put("current_speed_kmh", speedKmh)
+            if (lat != null && lng != null) {
+                put("lat", lat)
+                put("lng", lng)
+            }
+        }
         val payload = JSONObject().apply {
             put("text", text)
-            put("context", JSONObject().apply {
-                put("device", "${Build.MANUFACTURER}_${Build.MODEL}")
-                put("current_speed_kmh", speedKmh)
-            })
+            put("context", ctx)
         }
 
         val body = payload.toString().toRequestBody("application/json".toMediaType())

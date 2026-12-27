@@ -14,10 +14,30 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putBoolean("auto_launch_on_power", value).apply()
 
     var backendBaseUrl: String
-        get() = prefs.getString("backend_base_url", "http://192.168.1.100:8000") ?: "http://192.168.1.100:8000"
+        get() = prefs.getString("backend_base_url", "http://192.168.1.7:8000") ?: "http://192.168.1.7:8000"
         set(value) = prefs.edit().putString("backend_base_url", value.trim().trimEnd('/')).apply()
 
     var showDemoPresets: Boolean
         get() = prefs.getBoolean("show_demo_presets", true)
         set(value) = prefs.edit().putBoolean("show_demo_presets", value).apply()
+
+    var drivingSafetyLock: Boolean
+        get() = prefs.getBoolean("driving_safety_lock", true)
+        set(value) = prefs.edit().putBoolean("driving_safety_lock", value).apply()
+
+    fun saveParkingPin(lat: Double, lng: Double, timestampMs: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putString("parked_lat", lat.toString())
+            .putString("parked_lng", lng.toString())
+            .putLong("parked_ts", timestampMs)
+            .apply()
+    }
+
+    fun getParkingPin(): Pair<Double, Double>? {
+        val lat = prefs.getString("parked_lat", null)?.toDoubleOrNull() ?: return null
+        val lng = prefs.getString("parked_lng", null)?.toDoubleOrNull() ?: return null
+        return lat to lng
+    }
+
+    fun getParkingTimestamp(): Long = prefs.getLong("parked_ts", 0L)
 }

@@ -12,16 +12,21 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import com.aicaros.app.R
 import com.aicaros.app.actions.ActionExecutor
 import com.aicaros.app.data.PreferencesManager
 import com.aicaros.app.databinding.ActivityCarDashboardBinding
+import com.aicaros.app.media.MediaStateHolder
 import com.aicaros.app.network.AiApiClient
 import com.aicaros.app.voice.VoiceManager
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 class CarDashboardActivity : AppCompatActivity(), LocationListener {
 
@@ -30,15 +35,27 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     private lateinit var prefs: PreferencesManager
     private lateinit var apiClient: AiApiClient
     private lateinit var voiceManager: VoiceManager
-    private var currentSpeedKmh = 0
 
-    private val clockHandler = Handler(Looper.getMainLooper())
+    private val sessionId = UUID.randomUUID().toString()
+    private val sessionStartMs = System.currentTimeMillis()
+    private var fatigueReminded = false
+    private var isListening = false
+
+    private var currentSpeedKmh = 0
+    private var lastLat: Double? = null
+    private var lastLng: Double? = null
+
+    private val uiHandler = Handler(Looper.getMainLooper())
     private val clockFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
-    private val clockRunnable = object : Runnable {
+    private val tickRunnable = object : Runnable {
         override fun run() {
             binding.tvClock.text = clockFormat.format(Date())
-            clockHandler.postDelayed(this, 15_000)
+            refreshMediaUi()
+            refreshSafetyLockUi()
+            refreshAmbientTheme()
+            checkFatigueReminder()
+            uiHandler.postDelayed(this, 1000L)
         }
     }
 
@@ -56,32 +73,122 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             context = this,
             onListeningChanged = { listening ->
                 runOnUiThread {
-                    binding.btnVoice.text = if (listening) "LISTENING..." else "TAP TO TALK"
+                    isListening = listening
+                    binding.tvVoiceTitle.text = if (listening) "Listening..." else "Tap to Talk"
+                    refreshAmbientTheme()
                 }
             },
             onTranscript = { text -> runOnUiThread { sendToAi(text) } },
             onVoiceError = { err -> runOnUiThread { binding.tvStatusMessage.text = err } }
         )
 
-        binding.btnVoice.setOnClickListener {
+        binding.cardVoice.setOnClickListener {
             if (ensureMicPermission()) voiceManager.startListening()
         }
-        binding.btnPrev.setOnClickListener { ActionExecutor.previousTrack(this) }
-        binding.btnPlayPause.setOnClickListener { ActionExecutor.playPauseMedia(this) }
-        binding.btnNext.setOnClickListener { ActionExecutor.nextTrack(this) }
+
+        binding.btnPrev.setOnClickListener {
+            ActionExecutor.previousTrack(this)
+            uiHandler.postDelayed({ refreshMediaUi() }, 300)
+        }
+        binding.btnPlayPause.setOnClickListener {
+            ActionExecutor.playPauseMedia(this)
+            uiHandler.postDelayed({ refreshMediaUi() }, 350)
+        }
+        binding.btnNext.setOnClickListener {
+            ActionExecutor.nextTrack(this)
+            uiHandler.postDelayed({ refreshMediaUi() }, 300)
+        }
+
         binding.btnMaps.setOnClickListener { ActionExecutor.openMaps(this) }
+        binding.btnYouTube.setOnClickListener {
+            if (isSafetyBlocked()) showSafetyToast("YouTube paused while driving (>15 km/h)")
+            else ActionExecutor.openYouTube(this)
+        }
+        binding.btnBrowser.setOnClickListener {
+            if (isSafetyBlocked()) showSafetyToast("Browser paused while driving (>15 km/h)")
+            else ActionExecutor.openBrowser(this)
+        }
         binding.btnPhone.setOnClickListener { ActionExecutor.openDialer(this) }
         binding.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        // Demo preset quick triggers
         binding.btnPresetNav.setOnClickListener { sendToAi("Navigate to nearest petrol pump") }
-        binding.btnPresetNext.setOnClickListener { sendToAi("Next song") }
-        binding.btnPresetVol.setOnClickListener { sendToAi("Turn volume up") }
+        binding.btnPresetYt.setOnClickListener { sendToAi("Open YouTube music") }
+        binding.btnFindCar.setOnClickListener { openOrSaveParkingPin() }
+        binding.btnFindCar.setOnLongClickListener {
+            val lat = lastLat
+            val lng = lastLng
+            if (lat != null && lng != null) {
+                prefs.saveParkingPin(lat, lng)
+                Toast.makeText(this, "Parking pin updated!", Toast.LENGTH_SHORT).show()
+                voiceManager.speak("Parking location saved.")
+            } else {
+                Toast.makeText(this, "Waiting for GPS fix...", Toast.LENGTH_SHORT).show()
+            }
+            true
+        }
 
         handleTriggerReason(intent)
         requestLocationIfNeeded()
+    }
+
+    private fun openOrSaveParkingPin() {
+        val pin = prefs.getParkingPin()
+        if (pin != null) {
+            voiceManager.speak("Opening walking route to your car.")
+            ActionExecutor.openParkingPin(this, pin.first, pin.second)
+        } else if (lastLat != null && lastLng != null) {
+            prefs.saveParkingPin(lastLat!!, lastLng!!)
+            Toast.makeText(this, "No saved pin yet — saved current spot!", Toast.LENGTH_SHORT).show()
+            voiceManager.speak("Saved your current spot as your parked car.")
+        } else {
+            Toast.makeText(this, "No parking pin saved yet (waiting for GPS).", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun isNightMode(): Boolean {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return hour >= 19 || hour < 6
+    }
+
+    private fun refreshAmbientTheme() {
+        val bgRes = when {
+            isListening -> R.drawable.bg_hero_voice_active
+            currentSpeedKmh > 80 -> R.drawable.bg_hero_voice_speed
+            isNightMode() -> R.drawable.bg_hero_voice_night
+            else -> R.drawable.bg_hero_voice
+        }
+        binding.cardVoice.setBackgroundResource(bgRes)
+    }
+
+    private fun checkFatigueReminder() {
+        val minutesDriven = (System.currentTimeMillis() - sessionStartMs) / 60_000L
+        if (!fatigueReminded && minutesDriven >= 90 && currentSpeedKmh > 10) {
+            fatigueReminded = true
+            val msg = "You've been driving for 90 minutes. Want to find a rest stop?"
+            binding.tvStatusMessage.text = msg
+            voiceManager.speak(msg)
+        }
+    }
+
+    private fun isSafetyBlocked(): Boolean = prefs.drivingSafetyLock && currentSpeedKmh > 15
+
+    private fun showSafetyToast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        voiceManager.speak(msg)
+    }
+
+    private fun refreshSafetyLockUi() {
+        val alpha = if (isSafetyBlocked()) 0.4f else 1.0f
+        binding.btnYouTube.alpha = alpha
+        binding.btnBrowser.alpha = alpha
+    }
+
+    private fun refreshMediaUi() {
+        val playing = ActionExecutor.isMusicActive(this)
+        binding.tvMediaState.text = MediaStateHolder.summary(playing)
+        binding.btnPlayPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
     }
 
     private fun sendToAi(commandText: String) {
@@ -89,11 +196,19 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         apiClient.sendCommand(
             text = commandText,
             speedKmh = currentSpeedKmh,
+            lat = lastLat,
+            lng = lastLng,
+            sessionId = sessionId,
             onSuccess = { res ->
                 runOnUiThread {
                     binding.tvStatusMessage.text = res.speech
                     voiceManager.speak(res.speech)
-                    ActionExecutor.execute(this, res, this)
+                    if (isSafetyBlocked() && (res.action == "youtube" || res.action == "browser")) {
+                        showSafetyToast("Distracting apps blocked while driving")
+                    } else {
+                        ActionExecutor.execute(this, res, this)
+                    }
+                    uiHandler.postDelayed({ refreshMediaUi() }, 400)
                 }
             },
             onError = { err ->
@@ -117,13 +232,13 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     override fun onResume() {
         super.onResume()
         binding.demoPresetsRow.visibility = if (prefs.showDemoPresets) View.VISIBLE else View.GONE
-        clockHandler.post(clockRunnable)
+        uiHandler.post(tickRunnable)
         startSpeedUpdates()
         apiClient.checkHealth { ok, msg ->
             runOnUiThread {
                 binding.tvCarStatus.text = if (ok) "API: OK" else "API: Offline"
                 if (!ok && binding.tvStatusMessage.text.toString().startsWith("Ready")) {
-                    binding.tvStatusMessage.text = "Backend unreachable ($msg) — check Settings"
+                    binding.tvStatusMessage.text = "Backend offline ($msg) — check Settings"
                 }
             }
         }
@@ -131,7 +246,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
 
     override fun onPause() {
         super.onPause()
-        clockHandler.removeCallbacks(clockRunnable)
+        uiHandler.removeCallbacks(tickRunnable)
         voiceManager.stopListening()
         try {
             locationManager.removeUpdates(this)
@@ -167,6 +282,8 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
+        lastLat = location.latitude
+        lastLng = location.longitude
         currentSpeedKmh = if (location.hasSpeed()) (location.speed * 3.6f).toInt() else 0
         binding.tvSpeed.text = "$currentSpeedKmh km/h"
     }

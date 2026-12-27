@@ -9,19 +9,23 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import com.aicaros.app.actions.ActionExecutor
 import com.aicaros.app.data.PreferencesManager
+import com.aicaros.app.media.MediaStateHolder
 import com.aicaros.app.network.AiApiClient
 
 class CarMainScreen(carContext: CarContext) : Screen(carContext) {
 
     private val prefs = PreferencesManager(carContext)
     private val apiClient = AiApiClient { prefs.backendBaseUrl }
-    private var lastStatus = "Ready — tap any control or AI command"
+    private var lastStatus = "Ready — tap any action"
 
     override fun onGetTemplate(): Template {
+        val nowPlaying = MediaStateHolder.summary(ActionExecutor.isMusicActive(carContext))
+
+        // Exactly 6 rows to comply with Android Auto ListTemplate limits on strict head units
         val list = ItemList.Builder()
             .addItem(
                 Row.Builder()
-                    .setTitle("AI: Navigate to Nearest Petrol Pump")
+                    .setTitle("AI: Navigate to Petrol Pump")
                     .addText(lastStatus)
                     .setOnClickListener { runAiCommand("Navigate to nearest petrol pump") }
                     .build()
@@ -29,7 +33,7 @@ class CarMainScreen(carContext: CarContext) : Screen(carContext) {
             .addItem(
                 Row.Builder()
                     .setTitle("Open Maps")
-                    .addText("Launch navigation directly")
+                    .addText("Launch turn-by-turn navigation")
                     .setOnClickListener {
                         lastStatus = "Opening Maps..."
                         ActionExecutor.openMaps(carContext)
@@ -39,33 +43,30 @@ class CarMainScreen(carContext: CarContext) : Screen(carContext) {
             )
             .addItem(
                 Row.Builder()
-                    .setTitle("Play / Pause Music")
-                    .addText("Toggle car media playback")
+                    .setTitle("Media Controls")
+                    .addText(nowPlaying)
+                    .setBrowsable(true)
+                    .setOnClickListener { screenManager.push(CarMediaScreen(carContext)) }
+                    .build()
+            )
+            .addItem(
+                Row.Builder()
+                    .setTitle("Open Browser (Phone)")
+                    .addText("Launches built-in browser on phone")
                     .setOnClickListener {
-                        lastStatus = "Toggled playback"
-                        ActionExecutor.playPauseMedia(carContext)
+                        lastStatus = "Opening Browser..."
+                        ActionExecutor.openBrowser(carContext)
                         invalidate()
                     }
                     .build()
             )
             .addItem(
                 Row.Builder()
-                    .setTitle("Next Track")
-                    .addText("Skip to the next song")
+                    .setTitle("Open YouTube (Phone)")
+                    .addText("Opens YouTube on phone while parked")
                     .setOnClickListener {
-                        lastStatus = "Skipped to next track"
-                        ActionExecutor.nextTrack(carContext)
-                        invalidate()
-                    }
-                    .build()
-            )
-            .addItem(
-                Row.Builder()
-                    .setTitle("Previous Track")
-                    .addText("Go back to previous song")
-                    .setOnClickListener {
-                        lastStatus = "Went to previous track"
-                        ActionExecutor.previousTrack(carContext)
+                        lastStatus = "Opening YouTube..."
+                        ActionExecutor.openYouTube(carContext)
                         invalidate()
                     }
                     .build()
@@ -76,7 +77,7 @@ class CarMainScreen(carContext: CarContext) : Screen(carContext) {
                     .addText(prefs.backendBaseUrl)
                     .setOnClickListener {
                         apiClient.checkHealth { ok, msg ->
-                            lastStatus = if (ok) "Backend connected ($msg)" else "Backend offline ($msg)"
+                            lastStatus = if (ok) "Backend OK ($msg)" else "Offline ($msg)"
                             invalidate()
                         }
                     }

@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 class CommandContext(BaseModel):
     device: str = "android_phone"
+    session_id: str = "default"
     lat: Optional[float] = None
     lng: Optional[float] = None
     current_speed_kmh: int = 0
@@ -14,7 +15,7 @@ class CommandRequest(BaseModel):
     context: CommandContext = Field(default_factory=CommandContext)
 
 
-ActionType = Literal["navigate", "media", "call", "system", "answer"]
+ActionType = Literal["navigate", "youtube", "browser", "media", "call", "system", "answer"]
 
 
 class CommandResponse(BaseModel):

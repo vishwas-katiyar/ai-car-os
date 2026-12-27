@@ -1,9 +1,11 @@
 package com.aicaros.app.triggers
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.location.LocationManager
 import android.os.Build
 import com.aicaros.app.actions.ActionExecutor
 import com.aicaros.app.data.PreferencesManager
@@ -20,7 +22,9 @@ class CarTriggerReceiver : BroadcastReceiver() {
                 }
             }
 
-            Intent.ACTION_POWER_DISCONNECTED -> {
+            Intent.ACTION_POWER_DISCONNECTED,
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                saveLastLocationAsParkingPin(context, prefs)
                 ActionExecutor.pauseMedia(context)
             }
 
@@ -38,10 +42,19 @@ class CarTriggerReceiver : BroadcastReceiver() {
                     launchDashboard(context, "BT Connected: ${deviceName.ifEmpty { "Car Stereo" }}")
                 }
             }
+        }
+    }
 
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                ActionExecutor.pauseMedia(context)
+    @SuppressLint("MissingPermission")
+    private fun saveLastLocationAsParkingPin(context: Context, prefs: PreferencesManager) {
+        try {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            if (loc != null) {
+                prefs.saveParkingPin(loc.latitude, loc.longitude)
             }
+        } catch (_: Exception) {
         }
     }
 
@@ -53,7 +66,6 @@ class CarTriggerReceiver : BroadcastReceiver() {
         try {
             context.startActivity(launchIntent)
         } catch (_: Exception) {
-            // On Android 10+, user must grant SYSTEM_ALERT_WINDOW once in Settings
         }
     }
 }

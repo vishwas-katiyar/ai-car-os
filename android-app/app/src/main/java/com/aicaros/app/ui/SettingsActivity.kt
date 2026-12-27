@@ -32,6 +32,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.etCarBtName.setText(prefs.targetCarBtName)
         binding.switchPowerAutoLaunch.isChecked = prefs.autoLaunchOnPower
         binding.switchDemoPresets.isChecked = prefs.showDemoPresets
+        binding.switchDrivingLock.isChecked = prefs.drivingSafetyLock
 
         binding.btnTestBackend.setOnClickListener {
             prefs.backendBaseUrl = binding.etBackendUrl.text.toString()
@@ -44,6 +45,10 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.btnPickBt.setOnClickListener { showPairedBtPicker() }
+
+        binding.btnMediaAccess.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
 
         binding.btnGrantOverlay.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
@@ -62,6 +67,7 @@ class SettingsActivity : AppCompatActivity() {
             prefs.targetCarBtName = binding.etCarBtName.text.toString()
             prefs.autoLaunchOnPower = binding.switchPowerAutoLaunch.isChecked
             prefs.showDemoPresets = binding.switchDemoPresets.isChecked
+            prefs.drivingSafetyLock = binding.switchDrivingLock.isChecked
             finish()
         }
     }
