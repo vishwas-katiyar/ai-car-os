@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Car OS</string>
+    <string name="voice_ready">AI Voice (Coming Next)</string>
+    <string name="status_ready">Ready for Car Connection</string>
+</resources>
