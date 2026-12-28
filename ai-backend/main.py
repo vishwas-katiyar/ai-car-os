@@ -7,7 +7,7 @@ from schemas import CommandRequest, CommandResponse
 
 load_dotenv()
 
-app = FastAPI(title="AI Car OS Backend", version="2.0.0")
+app = FastAPI(title="AI Car OS Backend", version="3.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,31 +21,39 @@ app.add_middleware(
 async def root():
     return {
         "service": "AI Car OS Backend",
+        "version": "3.0.0",
         "status": "ok",
         "health_url": "/health",
+        "models_url": "/v1/models",
         "command_url": "/v1/command",
     }
 
 
 @app.get("/health")
 async def health():
-    has_gemini = bool(os.getenv("GEMINI_API_KEY", "").strip())
-    has_openai = bool(os.getenv("LLM_API_KEY", "").strip())
-    if has_gemini:
-        mode = "gemini"
-    elif has_openai:
-        mode = "openai_compatible"
-    else:
-        mode = "offline_fallback"
+    has_gemini = bool(llm_client._clean_env("GEMINI_API_KEY"))
+    has_openai = bool(llm_client._clean_env("LLM_API_KEY"))
+    mode = "gemini" if has_gemini else ("openai_compatible" if has_openai else "offline_fallback")
     return {
         "status": "ok",
-        "version": "2.0.0",
+        "version": "3.0.0",
         "mode": mode,
         "has_gemini_key": has_gemini,
         "has_openai_key": has_openai,
-        "gemini_model": llm_client.LAST_ACTIVE_MODEL or os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        "gemini_model": llm_client.LAST_ACTIVE_MODEL or llm_client._clean_env("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         "last_error": llm_client.LAST_ERROR,
     }
+
+
+@app.get("/v1/models")
+async def models():
+    key = llm_client._clean_env("GEMINI_API_KEY")
+    if not key:
+        return {"error": "No GEMINI_API_KEY set", "models": []}
+    try:
+        return {"models": await llm_client.list_available_gemini_models(key)}
+    except Exception as exc:
+        return {"error": str(exc)[:220], "models": []}
 
 
 @app.post("/v1/command", response_model=CommandResponse)

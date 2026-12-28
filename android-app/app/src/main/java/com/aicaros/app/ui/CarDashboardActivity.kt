@@ -1,6 +1,10 @@
 package com.aicaros.app.ui
 
 import android.Manifest
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.view.animation.FastOutSlowInInterpolator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -251,43 +255,63 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     }
 
     private fun toggleMapExpand() {
-        val transition = TransitionSet().apply {
-            addTransition(ChangeBounds().setDuration(320))
-            addTransition(Fade().setDuration(220))
-        }
-        TransitionManager.beginDelayedTransition(binding.rootCockpit, transition)
         isMapExpanded = !isMapExpanded
         val mapLp = binding.mapCardContainer.layoutParams as LinearLayout.LayoutParams
         val rightLp = binding.rightPanel.layoutParams as LinearLayout.LayoutParams
-        if (isMapExpanded) {
-            binding.rightPanel.visibility = View.GONE
-            mapLp.weight = 1f
-            mapLp.marginEnd = 0
-        } else {
+        val fromRight = if (binding.rightPanel.visibility == View.GONE) 0f else rightLp.weight
+        val toRight = if (isMapExpanded) 0f else 0.95f
+        val fromMap = mapLp.weight
+        val toMap = if (isMapExpanded) 2.3f else 1.35f
+
+        if (!isMapExpanded) {
             binding.rightPanel.visibility = View.VISIBLE
-            mapLp.weight = 1.35f
-            mapLp.marginEnd = (10 * resources.displayMetrics.density).toInt()
-            rightLp.weight = 0.95f
-            binding.rightPanel.layoutParams = rightLp
+            binding.rightPanel.alpha = 0f
+            binding.rightPanel.animate().alpha(1f).setDuration(280).start()
+        } else {
+            binding.rightPanel.animate().alpha(0f).setDuration(180).start()
         }
-        binding.mapCardContainer.layoutParams = mapLp
+
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 340L
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                mapLp.weight = fromMap + (toMap - fromMap) * f
+                rightLp.weight = fromRight + (toRight - fromRight) * f
+                binding.mapCardContainer.layoutParams = mapLp
+                binding.rightPanel.layoutParams = rightLp
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (isMapExpanded) binding.rightPanel.visibility = View.GONE
+                    if (mapReady) binding.mapWebView.evaluateJavascript("window.onMapResize && window.onMapResize();", null)
+                }
+            })
+            start()
+        }
     }
 
     private fun toggleVoiceResize() {
-        val transition = ChangeBounds().setDuration(280)
-        TransitionManager.beginDelayedTransition(binding.rightPanel, transition)
         isVoiceExpanded = !isVoiceExpanded
         val voiceLp = binding.cardVoice.layoutParams as LinearLayout.LayoutParams
         val mediaLp = binding.mediaCard.layoutParams as LinearLayout.LayoutParams
-        if (isVoiceExpanded) {
-            voiceLp.weight = 1.85f
-            mediaLp.weight = 0.55f
-        } else {
-            voiceLp.weight = 1.25f
-            mediaLp.weight = 0.92f
+        val fromV = voiceLp.weight
+        val toV = if (isVoiceExpanded) 1.85f else 1.25f
+        val fromM = mediaLp.weight
+        val toM = if (isVoiceExpanded) 0.55f else 0.92f
+
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 300L
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                voiceLp.weight = fromV + (toV - fromV) * f
+                mediaLp.weight = fromM + (toM - fromM) * f
+                binding.cardVoice.layoutParams = voiceLp
+                binding.mediaCard.layoutParams = mediaLp
+            }
+            start()
         }
-        binding.cardVoice.layoutParams = voiceLp
-        binding.mediaCard.layoutParams = mediaLp
     }
 
     @SuppressLint("ClickableViewAccessibility")

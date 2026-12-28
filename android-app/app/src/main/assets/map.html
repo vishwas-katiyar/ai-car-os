@@ -3,67 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
     html, body, #map {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #0A1019;
+      background: #080C12;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .osm-dark-tiles {
-      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
-    }
-    .leaflet-control-attribution {
-      font-size: 8px !important;
-      background: rgba(7, 11, 17, 0.65) !important;
-      color: #64748B !important;
-    }
-    .leaflet-control-attribution a { color: #94A3B8 !important; }
-    .car-marker {
+    .car-dot {
       width: 18px;
       height: 18px;
       border-radius: 50%;
       background: #00D4FF;
       border: 3px solid #FFFFFF;
-      box-shadow: 0 0 0 8px rgba(0, 212, 255, 0.28), 0 0 18px rgba(0, 212, 255, 0.8);
+      box-shadow: 0 0 0 10px rgba(0, 212, 255, 0.28), 0 0 20px rgba(0, 212, 255, 0.9);
     }
-    .park-marker {
-      width: 24px;
-      height: 24px;
+    .park-dot {
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
       background: #F59E0B;
-      color: #070B11;
+      color: #080C12;
       font-weight: 800;
       font-size: 13px;
       display: flex;
       align-items: center;
       justify-content: center;
       border: 2px solid #FFFFFF;
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.8);
     }
-    .dest-marker {
+    .dest-dot {
       width: 16px;
       height: 16px;
       border-radius: 50%;
       background: #10B981;
       border: 3px solid #FFFFFF;
-      box-shadow: 0 0 14px rgba(16, 185, 129, 0.8);
-    }
-    #mapStatus {
-      position: fixed;
-      inset: 0;
-      z-index: 900;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 20px;
-      color: #CBD5E1;
-      font-size: 13px;
-      background: #0A1019;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.85);
     }
     #routeBanner {
       position: fixed;
@@ -76,107 +54,98 @@
       justify-content: space-between;
       padding: 10px 14px;
       border-radius: 16px;
-      background: rgba(11, 17, 26, 0.92);
+      background: rgba(10, 16, 25, 0.92);
       border: 1px solid rgba(0, 212, 255, 0.45);
       color: #F8FAFC;
       font-size: 13px;
     }
-    #routeBanner .eta {
-      color: #00D4FF;
-      font-weight: 700;
-      font-size: 15px;
-    }
-    #routeBanner .label {
-      color: #CBD5E1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 65%;
-    }
+    #routeBanner .eta { color: #00D4FF; font-weight: 700; font-size: 15px; }
+    #routeBanner .label { color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%; }
   </style>
 </head>
 <body>
   <div id="map"></div>
-  <div id="mapStatus">Loading live map tiles...</div>
   <div id="routeBanner">
     <span class="label" id="routeLabel">Route</span>
     <span class="eta" id="routeEta">-- min</span>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
     (function() {
-      const statusEl = document.getElementById('mapStatus');
-      if (typeof L === 'undefined') {
-        statusEl.style.display = 'flex';
-        statusEl.textContent = 'Map library could not load (check internet connection). Tap the Map icon for G-Maps.';
-        return;
-      }
+      const defaultLngLat = [75.8577, 22.7196]; // Indore fallback until GPS fix
+      const osmRasterFallback = {
+        version: 8,
+        sources: {
+          osm: {
+            type: 'raster',
+            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+            tileSize: 256,
+            attribution: '&copy; OpenStreetMap'
+          }
+        },
+        layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
+      };
 
-      const defaultPos = [22.7196, 75.8577];
-      const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(defaultPos, 14);
-
-      const cartoLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        subdomains: 'abcd',
-        maxZoom: 19,
-        attribution: '&copy; OSM &copy; CARTO'
+      const map = new maplibregl.Map({
+        container: 'map',
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: defaultLngLat,
+        zoom: 13.5,
+        pitch: 32,
+        attributionControl: false
       });
 
-      const osmDarkLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        className: 'osm-dark-tiles',
-        attribution: '&copy; OpenStreetMap'
-      });
+      // Subtle dark filter so OpenFreeMap liberty style looks sleek in a night cockpit
+      map.getCanvasContainer().style.filter = 'invert(92%) hue-rotate(180deg) brightness(95%) contrast(94%)';
 
-      let tileErrors = 0;
-      let switchedFallback = false;
-      cartoLayer.on('tileerror', () => {
-        tileErrors++;
-        if (tileErrors >= 3 && !switchedFallback) {
-          switchedFallback = true;
-          map.removeLayer(cartoLayer);
-          osmDarkLayer.addTo(map);
+      let fellBack = false;
+      map.on('error', () => {
+        if (!fellBack) {
+          fellBack = true;
+          map.setStyle(osmRasterFallback);
         }
       });
-      cartoLayer.addTo(map);
 
-      // Force Leaflet to measure container size cleanly after Android WebView layout
-      setTimeout(() => map.invalidateSize(), 250);
-      setTimeout(() => map.invalidateSize(), 900);
-
-      let carPos = defaultPos;
+      let carLngLat = defaultLngLat;
       let followCar = true;
-      let carMarker = L.marker(defaultPos, {
-        icon: L.divIcon({ className: '', html: '<div class="car-marker"></div>', iconSize: [24, 24], iconAnchor: [12, 12] })
-      }).addTo(map);
+
+      const carEl = document.createElement('div');
+      carEl.className = 'car-dot';
+      const carMarker = new maplibregl.Marker({ element: carEl }).setLngLat(defaultLngLat).addTo(map);
       let parkMarker = null;
       let destMarker = null;
-      let routeLine = null;
 
       map.on('dragstart', () => { followCar = false; });
 
+      window.onMapResize = function() {
+        map.resize();
+      };
+
       window.updateCarLocation = function(lat, lng, speedKmh) {
-        carPos = [lat, lng];
-        carMarker.setLatLng(carPos);
-        if (followCar) map.panTo(carPos, { animate: true, duration: 0.35 });
+        carLngLat = [lng, lat];
+        carMarker.setLngLat(carLngLat);
+        if (followCar) map.easeTo({ center: carLngLat, duration: 400 });
       };
 
       window.recenterCar = function() {
         followCar = true;
-        map.invalidateSize();
-        map.setView(carPos, 15, { animate: true });
+        map.resize();
+        map.easeTo({ center: carLngLat, zoom: 14.5, pitch: 35, duration: 450 });
       };
 
       window.setParkingPin = function(lat, lng) {
-        if (parkMarker) map.removeLayer(parkMarker);
-        parkMarker = L.marker([lat, lng], {
-          icon: L.divIcon({ className: '', html: '<div class="park-marker">P</div>', iconSize: [28, 28], iconAnchor: [14, 14] })
-        }).addTo(map);
+        if (parkMarker) parkMarker.remove();
+        const el = document.createElement('div');
+        el.className = 'park-dot';
+        el.textContent = 'P';
+        parkMarker = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
       };
 
       window.clearRoute = function() {
-        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-        if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+        if (map.getLayer('route-line')) map.removeLayer('route-line');
+        if (map.getSource('route')) map.removeSource('route');
+        if (destMarker) { destMarker.remove(); destMarker = null; }
         document.getElementById('routeBanner').style.display = 'none';
         window.recenterCar();
       };
@@ -190,10 +159,9 @@
           label.textContent = 'Searching: ' + query;
           eta.textContent = '...';
 
-          const geoUrl = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(query);
-          const geoResp = await fetch(geoUrl);
+          const geoResp = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(query));
           const geoData = await geoResp.json();
-          if (!geoData || geoData.length === 0) {
+          if (!geoData || !geoData.length) {
             label.textContent = 'Not found: ' + query;
             eta.textContent = '';
             return;
@@ -203,29 +171,36 @@
           const destLng = parseFloat(geoData[0].lon);
           const shortName = (geoData[0].display_name || query).split(',').slice(0, 2).join(',');
 
-          if (destMarker) map.removeLayer(destMarker);
-          destMarker = L.marker([destLat, destLng], {
-            icon: L.divIcon({ className: '', html: '<div class="dest-marker"></div>', iconSize: [22, 22], iconAnchor: [11, 11] })
-          }).addTo(map);
+          if (destMarker) destMarker.remove();
+          const dEl = document.createElement('div');
+          dEl.className = 'dest-dot';
+          destMarker = new maplibregl.Marker({ element: dEl }).setLngLat([destLng, destLat]).addTo(map);
 
-          const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${carPos[1]},${carPos[0]};${destLng},${destLat}?overview=full&geometries=geojson`;
+          const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${carLngLat[0]},${carLngLat[1]};${destLng},${destLat}?overview=full&geometries=geojson`;
           const routeResp = await fetch(osrmUrl);
           const routeData = await routeResp.json();
-          if (routeData && routeData.routes && routeData.routes.length > 0) {
+          if (routeData && routeData.routes && routeData.routes.length) {
             const r = routeData.routes[0];
-            const coords = r.geometry.coordinates.map(c => [c[1], c[0]]);
-            if (routeLine) map.removeLayer(routeLine);
-            routeLine = L.polyline(coords, { color: '#00D4FF', weight: 5, opacity: 0.9 }).addTo(map);
+            if (map.getLayer('route-line')) map.removeLayer('route-line');
+            if (map.getSource('route')) map.removeSource('route');
+            map.addSource('route', {
+              type: 'geojson',
+              data: { type: 'Feature', geometry: r.geometry }
+            });
+            map.addLayer({
+              id: 'route-line',
+              type: 'line',
+              source: 'route',
+              paint: { 'line-color': '#00D4FF', 'line-width': 6, 'line-opacity': 0.95 }
+            });
             followCar = false;
-            map.fitBounds(routeLine.getBounds(), { padding: [36, 48] });
+            const bounds = new maplibregl.LngLatBounds();
+            r.geometry.coordinates.forEach(c => bounds.extend(c));
+            map.fitBounds(bounds, { padding: 48, duration: 550 });
             const km = (r.distance / 1000).toFixed(1);
             const mins = Math.max(1, Math.round(r.duration / 60));
             label.textContent = shortName;
             eta.textContent = `${mins} min · ${km} km`;
-          } else {
-            label.textContent = shortName;
-            eta.textContent = 'Pinned';
-            map.setView([destLat, destLng], 15);
           }
         } catch (e) {
           document.getElementById('routeBanner').style.display = 'flex';
@@ -233,6 +208,9 @@
           document.getElementById('routeEta').textContent = '';
         }
       };
+
+      setTimeout(() => map.resize(), 300);
+      setTimeout(() => map.resize(), 900);
     })();
   </script>
 </body>
