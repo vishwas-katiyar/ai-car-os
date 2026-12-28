@@ -14,7 +14,8 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putBoolean("auto_launch_on_power", value).apply()
 
     var backendBaseUrl: String
-        get() = prefs.getString("backend_base_url", "http://192.168.1.7:8000") ?: "http://192.168.1.7:8000"
+        get() = prefs.getString("backend_base_url", "https://ai-car-os.vercel.app")
+            ?: "https://ai-car-os.vercel.app"
         set(value) = prefs.edit().putString("backend_base_url", value.trim().trimEnd('/')).apply()
 
     var showDemoPresets: Boolean

@@ -22,7 +22,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="AI Backend URL (local IP or deployed https:// URL)"
+            android:text="AI Backend URL (hosted HTTPS backend)"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
@@ -80,7 +80,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Auto-launch when charger / 12V power connects"
+            android:text="Show quick-launch alert when car power connects"
             android:textColor="@color/text_primary"
             android:textSize="15sp" />
 
@@ -97,30 +97,10 @@
             android:id="@+id/switchDrivingLock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="16dp"
             android:text="Driving safety lock (block YouTube &amp; Browser above 15 km/h)"
             android:textColor="@color/text_primary"
             android:textSize="15sp" />
-
-        <Button
-            android:id="@+id/btnMediaAccess"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:backgroundTint="@color/surface_card"
-            android:text="Enable Live Song Title Access (Notification Listener)"
-            android:textAllCaps="false"
-            android:textColor="@color/accent_cyan" />
-
-        <Button
-            android:id="@+id/btnGrantOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:backgroundTint="@color/surface_card_active"
-            android:text="Grant Overlay Permission (Android 10+ auto-launch)"
-            android:textAllCaps="false"
-            android:textColor="@color/accent_cyan" />
 
         <Button
             android:id="@+id/btnSaveBack"

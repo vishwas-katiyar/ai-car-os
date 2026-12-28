@@ -7,8 +7,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature
         android:name="android.hardware.type.automotive"
@@ -19,7 +18,7 @@
         android:icon="@android:drawable/ic_menu_compass"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/Theme.AICarOS">
 
         <activity
@@ -31,10 +30,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <!-- Uncomment to use AI Car OS as default HOME launcher on J2 / Android head unit:
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-                -->
             </intent-filter>
         </activity>
 
@@ -49,6 +44,7 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape" />
 
+        <!-- Play-policy-compliant receiver: posts a tap-to-open notification & saves parking pin -->
         <receiver
             android:name=".triggers.CarTriggerReceiver"
             android:exported="true">
@@ -73,16 +69,6 @@
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.POI" />
-            </intent-filter>
-        </service>
-
-    
-        <service
-            android:name=".media.MediaMetadataService"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 
