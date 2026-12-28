@@ -34,7 +34,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnTestBackend.setOnClickListener {
             prefs.backendBaseUrl = binding.etBackendUrl.text.toString()
             val api = AiApiClient { prefs.backendBaseUrl }
-            api.checkHealth { ok, msg ->
+            api.checkHealth { ok, mode, err ->
+                val msg = if (err.isNotBlank()) "$mode ($err)" else mode
                 runOnUiThread {
                     Toast.makeText(this, if (ok) "Connected: $msg" else "Failed: $msg", Toast.LENGTH_SHORT).show()
                 }

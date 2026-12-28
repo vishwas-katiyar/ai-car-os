@@ -76,8 +76,8 @@ class CarMainScreen(carContext: CarContext) : Screen(carContext) {
                     .setTitle("Check AI Backend Status")
                     .addText(prefs.backendBaseUrl)
                     .setOnClickListener {
-                        apiClient.checkHealth { ok, msg ->
-                            lastStatus = if (ok) "Backend OK ($msg)" else "Offline ($msg)"
+                        apiClient.checkHealth { ok, mode, err ->
+                            lastStatus = if (ok) "AI: $mode" else "Offline ($err)"
                             invalidate()
                         }
                     }

@@ -23,3 +23,5 @@ class CommandResponse(BaseModel):
     target: Optional[str] = None
     value: Optional[str] = None
     speech: str
+    mode: str = "gemini"
+    debug_error: Optional[str] = None

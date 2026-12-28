@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #070B11;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .leaflet-control-attribution {
+      font-size: 8px !important;
+      background: rgba(7, 11, 17, 0.55) !important;
+      color: #64748B !important;
+    }
+    .leaflet-control-attribution a { color: #94A3B8 !important; }
+    .car-marker {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #00D4FF;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 8px rgba(0, 212, 255, 0.28), 0 0 18px rgba(0, 212, 255, 0.75);
+    }
+    .park-marker {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #F59E0B;
+      color: #070B11;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+    }
+    .dest-marker {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #10B981;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.8);
+    }
+    #routeBanner {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(11, 17, 26, 0.90);
+      border: 1px solid rgba(0, 212, 255, 0.45);
+      backdrop-filter: blur(8px);
+      color: #F8FAFC;
+      font-size: 13px;
+    }
+    #routeBanner .eta {
+      color: #00D4FF;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    #routeBanner .label {
+      color: #CBD5E1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 65%;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="routeBanner">
+    <span class="label" id="routeLabel">Route</span>
+    <span class="eta" id="routeEta">-- min</span>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const defaultPos = [22.7196, 75.8577]; // Indore fallback until GPS lock
+    const map = L.map('map', {
+      zoomControl: false,
+      attributionControl: true
+    }).setView(defaultPos, 14);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 19,
+      attribution: '&copy; OSM &copy; CARTO'
+    }).addTo(map);
+
+    let carPos = defaultPos;
+    let followCar = true;
+    let carMarker = L.marker(defaultPos, {
+      icon: L.divIcon({ className: '', html: '<div class="car-marker"></div>', iconSize: [24, 24], iconAnchor: [12, 12] })
+    }).addTo(map);
+    let parkMarker = null;
+    let destMarker = null;
+    let routeLine = null;
+
+    map.on('dragstart', () => { followCar = false; });
+
+    window.updateCarLocation = function(lat, lng, speedKmh) {
+      carPos = [lat, lng];
+      carMarker.setLatLng(carPos);
+      if (followCar) {
+        map.panTo(carPos, { animate: true, duration: 0.4 });
+      }
+    };
+
+    window.recenterCar = function() {
+      followCar = true;
+      map.setView(carPos, 15, { animate: true });
+    };
+
+    window.setParkingPin = function(lat, lng) {
+      if (parkMarker) map.removeLayer(parkMarker);
+      parkMarker = L.marker([lat, lng], {
+        icon: L.divIcon({ className: '', html: '<div class="park-marker">P</div>', iconSize: [28, 28], iconAnchor: [14, 14] })
+      }).addTo(map);
+    };
+
+    window.clearRoute = function() {
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+      document.getElementById('routeBanner').style.display = 'none';
+      window.recenterCar();
+    };
+
+    window.routeToQuery = async function(query) {
+      try {
+        const banner = document.getElementById('routeBanner');
+        const label = document.getElementById('routeLabel');
+        const eta = document.getElementById('routeEta');
+        banner.style.display = 'flex';
+        label.textContent = 'Searching: ' + query;
+        eta.textContent = '...';
+
+        const geoUrl = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(query);
+        const geoResp = await fetch(geoUrl);
+        const geoData = await geoResp.json();
+        if (!geoData || geoData.length === 0) {
+          label.textContent = 'Not found: ' + query;
+          eta.textContent = '';
+          return;
+        }
+
+        const destLat = parseFloat(geoData[0].lat);
+        const destLng = parseFloat(geoData[0].lon);
+        const shortName = (geoData[0].display_name || query).split(',').slice(0, 2).join(',');
+
+        if (destMarker) map.removeLayer(destMarker);
+        destMarker = L.marker([destLat, destLng], {
+          icon: L.divIcon({ className: '', html: '<div class="dest-marker"></div>', iconSize: [22, 22], iconAnchor: [11, 11] })
+        }).addTo(map);
+
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${carPos[1]},${carPos[0]};${destLng},${destLat}?overview=full&geometries=geojson`;
+        const routeResp = await fetch(osrmUrl);
+        const routeData = await routeResp.json();
+        if (routeData && routeData.routes && routeData.routes.length > 0) {
+          const r = routeData.routes[0];
+          const coords = r.geometry.coordinates.map(c => [c[1], c[0]]);
+          if (routeLine) map.removeLayer(routeLine);
+          routeLine = L.polyline(coords, { color: '#00D4FF', weight: 5, opacity: 0.9 }).addTo(map);
+          followCar = false;
+          map.fitBounds(routeLine.getBounds(), { padding: [36, 48] });
+          const km = (r.distance / 1000).toFixed(1);
+          const mins = Math.max(1, Math.round(r.duration / 60));
+          label.textContent = shortName;
+          eta.textContent = `${mins} min · ${km} km`;
+        } else {
+          label.textContent = shortName;
+          eta.textContent = 'Pinned';
+          map.setView([destLat, destLng], 15);
+        }
+      } catch (e) {
+        document.getElementById('routeBanner').style.display = 'flex';
+        document.getElementById('routeLabel').textContent = 'Route error (check internet)';
+        document.getElementById('routeEta').textContent = '';
+      }
+    };
+  </script>
+</body>
+</html>

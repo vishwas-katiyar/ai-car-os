@@ -15,27 +15,40 @@ data class AiCommandResult(
     val action: String,
     val target: String?,
     val value: String?,
-    val speech: String
+    val speech: String,
+    val mode: String = "gemini",
+    val debugError: String? = null
 )
 
 class AiApiClient(private val baseUrlProvider: () -> String) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(18, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    fun checkHealth(onResult: (Boolean, String) -> Unit) {
+    fun checkHealth(onResult: (Boolean, String, String) -> Unit) {
         val url = "${baseUrlProvider()}/health"
         val req = Request.Builder().url(url).get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                onResult(false, e.message ?: "Unreachable")
+                onResult(false, "offline", e.message ?: "Unreachable")
             }
 
             override fun onResponse(call: Call, response: okhttp3.Response) {
                 response.use {
-                    onResult(it.isSuccessful, if (it.isSuccessful) "API OK" else "HTTP ${it.code}")
+                    if (!it.isSuccessful) {
+                        onResult(false, "offline", "HTTP ${it.code}")
+                        return
+                    }
+                    try {
+                        val json = JSONObject(it.body?.string() ?: "{}")
+                        val mode = json.optString("mode", "ok")
+                        val err = if (json.isNull("last_error")) "" else json.optString("last_error")
+                        onResult(true, mode, err)
+                    } catch (_: Exception) {
+                        onResult(true, "ok", "")
+                    }
                 }
             }
         })
@@ -88,7 +101,9 @@ class AiApiClient(private val baseUrlProvider: () -> String) {
                                 action = json.optString("action", "answer"),
                                 target = if (json.isNull("target")) null else json.optString("target"),
                                 value = if (json.isNull("value")) null else json.optString("value"),
-                                speech = json.optString("speech", "Done.")
+                                speech = json.optString("speech", "Done."),
+                                mode = json.optString("mode", "gemini"),
+                                debugError = if (json.isNull("debug_error")) null else json.optString("debug_error")
                             )
                         )
                     } catch (e: Exception) {

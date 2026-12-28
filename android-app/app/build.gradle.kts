@@ -11,8 +11,8 @@ android {
         applicationId = "com.aicaros.app"
         minSdk = 23
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.0.0"
+        versionCode = 7
+        versionName = "2.0.0"
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH")
@@ -59,6 +59,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.cardview:cardview:1.0.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.car.app:app:1.4.0")
 }

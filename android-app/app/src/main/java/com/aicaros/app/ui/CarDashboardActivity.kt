@@ -12,9 +12,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.aicaros.app.R
 import com.aicaros.app.actions.ActionExecutor
 import com.aicaros.app.data.PreferencesManager
@@ -22,6 +25,7 @@ import com.aicaros.app.databinding.ActivityCarDashboardBinding
 import com.aicaros.app.media.MediaStateHolder
 import com.aicaros.app.network.AiApiClient
 import com.aicaros.app.voice.VoiceManager
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -40,6 +44,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     private val sessionStartMs = System.currentTimeMillis()
     private var fatigueReminded = false
     private var isListening = false
+    private var mapReady = false
 
     private var currentSpeedKmh = 0
     private var lastLat: Double? = null
@@ -59,6 +64,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         }
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -68,6 +74,24 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         prefs = PreferencesManager(this)
         apiClient = AiApiClient { prefs.backendBaseUrl }
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+
+        // Embedded dark live map
+        binding.mapWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+        }
+        binding.mapWebView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                mapReady = true
+                if (lastLat != null && lastLng != null) {
+                    binding.mapWebView.evaluateJavascript("window.updateCarLocation($lastLat, $lastLng, $currentSpeedKmh);", null)
+                }
+                prefs.getParkingPin()?.let { pin ->
+                    binding.mapWebView.evaluateJavascript("window.setParkingPin(${pin.first}, ${pin.second});", null)
+                }
+            }
+        }
+        binding.mapWebView.loadUrl("file:///android_asset/map.html")
 
         voiceManager = VoiceManager(
             context = this,
@@ -86,20 +110,20 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             if (ensureMicPermission()) voiceManager.startListening()
         }
 
-        binding.btnPrev.setOnClickListener {
-            ActionExecutor.previousTrack(this)
-            uiHandler.postDelayed({ refreshMediaUi() }, 300)
-        }
-        binding.btnPlayPause.setOnClickListener {
-            ActionExecutor.playPauseMedia(this)
-            uiHandler.postDelayed({ refreshMediaUi() }, 350)
-        }
-        binding.btnNext.setOnClickListener {
-            ActionExecutor.nextTrack(this)
-            uiHandler.postDelayed({ refreshMediaUi() }, 300)
+        binding.btnRecenter.setOnClickListener {
+            if (mapReady) binding.mapWebView.evaluateJavascript("window.recenterCar();", null)
         }
 
-        binding.btnMaps.setOnClickListener { ActionExecutor.openMaps(this) }
+        binding.btnDockHome.setOnClickListener {
+            if (mapReady) binding.mapWebView.evaluateJavascript("window.clearRoute();", null)
+        }
+        binding.btnMaps.setOnClickListener {
+            val i = Intent(this, MapActivity::class.java).apply {
+                lastLat?.let { putExtra("lat", it) }
+                lastLng?.let { putExtra("lng", it) }
+            }
+            startActivity(i)
+        }
         binding.btnYouTube.setOnClickListener {
             if (isSafetyBlocked()) showSafetyToast("YouTube paused while driving (>15 km/h)")
             else ActionExecutor.openYouTube(this)
@@ -113,6 +137,19 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
+        binding.btnPrev.setOnClickListener {
+            ActionExecutor.previousTrack(this)
+            uiHandler.postDelayed({ refreshMediaUi() }, 300)
+        }
+        binding.btnPlayPause.setOnClickListener {
+            ActionExecutor.playPauseMedia(this)
+            uiHandler.postDelayed({ refreshMediaUi() }, 350)
+        }
+        binding.btnNext.setOnClickListener {
+            ActionExecutor.nextTrack(this)
+            uiHandler.postDelayed({ refreshMediaUi() }, 300)
+        }
+
         binding.btnPresetNav.setOnClickListener { sendToAi("Navigate to nearest petrol pump") }
         binding.btnPresetYt.setOnClickListener { sendToAi("Open YouTube music") }
         binding.btnFindCar.setOnClickListener { openOrSaveParkingPin() }
@@ -121,7 +158,8 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             val lng = lastLng
             if (lat != null && lng != null) {
                 prefs.saveParkingPin(lat, lng)
-                Toast.makeText(this, "Parking pin updated!", Toast.LENGTH_SHORT).show()
+                if (mapReady) binding.mapWebView.evaluateJavascript("window.setParkingPin($lat, $lng);", null)
+                Toast.makeText(this, "Parking pin saved on map!", Toast.LENGTH_SHORT).show()
                 voiceManager.speak("Parking location saved.")
             } else {
                 Toast.makeText(this, "Waiting for GPS fix...", Toast.LENGTH_SHORT).show()
@@ -133,17 +171,26 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         requestLocationIfNeeded()
     }
 
+    private fun routeInsideMap(destination: String) {
+        if (mapReady) {
+            val escaped = JSONObject.quote(destination)
+            binding.mapWebView.evaluateJavascript("window.routeToQuery($escaped);", null)
+        }
+    }
+
     private fun openOrSaveParkingPin() {
         val pin = prefs.getParkingPin()
         if (pin != null) {
-            voiceManager.speak("Opening walking route to your car.")
+            voiceManager.speak("Showing your parked car on the map.")
+            if (mapReady) binding.mapWebView.evaluateJavascript("window.setParkingPin(${pin.first}, ${pin.second});", null)
             ActionExecutor.openParkingPin(this, pin.first, pin.second)
         } else if (lastLat != null && lastLng != null) {
             prefs.saveParkingPin(lastLat!!, lastLng!!)
-            Toast.makeText(this, "No saved pin yet — saved current spot!", Toast.LENGTH_SHORT).show()
+            if (mapReady) binding.mapWebView.evaluateJavascript("window.setParkingPin(${lastLat}, ${lastLng});", null)
+            Toast.makeText(this, "Saved current spot as your parked car!", Toast.LENGTH_SHORT).show()
             voiceManager.speak("Saved your current spot as your parked car.")
         } else {
-            Toast.makeText(this, "No parking pin saved yet (waiting for GPS).", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Waiting for GPS fix...", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -192,7 +239,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     }
 
     private fun sendToAi(commandText: String) {
-        binding.tvStatusMessage.text = "Thinking: \"$commandText\""
+        binding.tvStatusMessage.text = "Thinking..."
         apiClient.sendCommand(
             text = commandText,
             speedKmh = currentSpeedKmh,
@@ -201,9 +248,17 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             sessionId = sessionId,
             onSuccess = { res ->
                 runOnUiThread {
+                    val isLive = res.mode != "offline_fallback"
+                    binding.tvCarStatus.text = if (isLive) "AI: LIVE" else "AI: FALLBACK"
+                    binding.tvCarStatus.setTextColor(
+                        ContextCompat.getColor(this, if (isLive) R.color.accent_green else R.color.accent_amber)
+                    )
                     binding.tvStatusMessage.text = res.speech
                     voiceManager.speak(res.speech)
-                    if (isSafetyBlocked() && (res.action == "youtube" || res.action == "browser")) {
+
+                    if (res.action == "navigate" && !res.target.isNullOrBlank()) {
+                        routeInsideMap(res.target)
+                    } else if (isSafetyBlocked() && (res.action == "youtube" || res.action == "browser")) {
                         showSafetyToast("Distracting apps blocked while driving")
                     } else {
                         ActionExecutor.execute(this, res, this)
@@ -212,7 +267,11 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
                 }
             },
             onError = { err ->
-                runOnUiThread { binding.tvStatusMessage.text = err }
+                runOnUiThread {
+                    binding.tvCarStatus.text = "AI: OFFLINE"
+                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_red))
+                    binding.tvStatusMessage.text = err
+                }
             }
         )
     }
@@ -224,8 +283,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
 
     private fun handleTriggerReason(intent: Intent?) {
         val reason = intent?.getStringExtra("trigger_reason") ?: return
-        binding.tvCarStatus.text = reason
-        binding.tvStatusMessage.text = "Auto-launched: $reason"
+        binding.tvStatusMessage.text = reason
         voiceManager.speak("AI Car OS ready.")
     }
 
@@ -234,11 +292,18 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         binding.demoPresetsRow.visibility = if (prefs.showDemoPresets) View.VISIBLE else View.GONE
         uiHandler.post(tickRunnable)
         startSpeedUpdates()
-        apiClient.checkHealth { ok, msg ->
+        apiClient.checkHealth { ok, mode, err ->
             runOnUiThread {
-                binding.tvCarStatus.text = if (ok) "API: OK" else "API: Offline"
-                if (!ok && binding.tvStatusMessage.text.toString().startsWith("Ready")) {
-                    binding.tvStatusMessage.text = "Backend offline ($msg) — check Settings"
+                if (!ok) {
+                    binding.tvCarStatus.text = "AI: OFFLINE"
+                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_red))
+                } else if (mode == "offline_fallback") {
+                    binding.tvCarStatus.text = "NO API KEY"
+                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_amber))
+                    if (err.isNotBlank()) binding.tvStatusMessage.text = err
+                } else {
+                    binding.tvCarStatus.text = "AI: LIVE"
+                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
                 }
             }
         }
@@ -255,8 +320,9 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        binding.mapWebView.destroy()
         voiceManager.release()
+        super.onDestroy()
     }
 
     private fun ensureMicPermission(): Boolean {
@@ -286,5 +352,11 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         lastLng = location.longitude
         currentSpeedKmh = if (location.hasSpeed()) (location.speed * 3.6f).toInt() else 0
         binding.tvSpeed.text = "$currentSpeedKmh km/h"
+        if (mapReady) {
+            binding.mapWebView.evaluateJavascript(
+                "window.updateCarLocation(${location.latitude}, ${location.longitude}, $currentSpeedKmh);",
+                null
+            )
+        }
     }
 }
