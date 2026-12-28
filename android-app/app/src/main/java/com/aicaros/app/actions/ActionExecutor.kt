@@ -18,7 +18,10 @@ object ActionExecutor {
             "youtube" -> openYouTube(context, result.target)
             "browser" -> openBrowser(context, result.target)
             "media" -> when (result.value) {
-                "play" -> sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+                "play" -> {
+                    if (!isMusicActive(context)) openMusicApp(context, "auto")
+                    sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+                }
                 "pause" -> pauseMedia(context)
                 "next" -> nextTrack(context)
                 "previous" -> previousTrack(context)
@@ -103,6 +106,38 @@ object ActionExecutor {
             if (!urlOrQuery.isNullOrBlank()) putExtra("initial_url", urlOrQuery)
         }
         context.startActivity(intent)
+    }
+
+    fun openMusicApp(context: Context, preferred: String = "auto") {
+        val candidates = when (preferred) {
+            "spotify" -> listOf("com.spotify.music")
+            "ytmusic" -> listOf("com.google.android.apps.youtube.music", "com.google.android.youtube")
+            else -> listOf(
+                "com.spotify.music",
+                "com.google.android.apps.youtube.music",
+                "com.sec.android.app.music",
+                "com.gaana",
+                "com.jio.media.jiobeats"
+            )
+        }
+        for (pkg in candidates) {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(launch)
+                return
+            }
+        }
+        // Fallback: system music player category
+        try {
+            val musicIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_APP_MUSIC)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(musicIntent)
+        } catch (_: Exception) {
+            openYouTube(context, "music")
+        }
     }
 
     fun openDialer(context: Context, number: String? = null) {

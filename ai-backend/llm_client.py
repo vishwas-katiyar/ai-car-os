@@ -108,9 +108,9 @@ def _extract_json(raw: str, mode: str) -> CommandResponse:
 
 async def _call_gemini(user_prompt: str, api_key: str) -> CommandResponse:
     global LAST_ACTIVE_MODEL
-    configured = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    configured = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip().strip('"').strip("'") or "gemini-2.0-flash"
     candidates = []
-    for m in [configured, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+    for m in [configured, "gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]:
         if m and m not in candidates:
             candidates.append(m)
 
@@ -164,7 +164,7 @@ async def _call_openai_compat(user_prompt: str, api_key: str) -> CommandResponse
 async def interpret_command(text: str, context: CommandContext) -> CommandResponse:
     global LAST_ERROR
     user_prompt = _format_context(text, context)
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
     openai_key = os.getenv("LLM_API_KEY", "").strip()
 
     if not gemini_key and not openai_key:

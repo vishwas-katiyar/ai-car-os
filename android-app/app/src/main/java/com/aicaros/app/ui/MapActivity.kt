@@ -30,9 +30,13 @@ class MapActivity : AppCompatActivity() {
         pendingQuery = intent.getStringExtra("route_query")
         if (!pendingQuery.isNullOrBlank()) binding.etDestination.setText(pendingQuery)
 
+        binding.fullMapWebView.setBackgroundColor(android.graphics.Color.parseColor("#0A1019"))
+        binding.fullMapWebView.webChromeClient = android.webkit.WebChromeClient()
         binding.fullMapWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 AICarOS/3.0"
         }
         binding.fullMapWebView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -48,7 +52,8 @@ class MapActivity : AppCompatActivity() {
                 pendingQuery?.takeIf { it.isNotBlank() }?.let { q -> runRoute(q) }
             }
         }
-        binding.fullMapWebView.loadUrl("file:///android_asset/map.html")
+        val mapHtml = assets.open("map.html").bufferedReader().use { it.readText() }
+        binding.fullMapWebView.loadDataWithBaseURL("https://aicaros.app/", mapHtml, "text/html", "UTF-8", null)
 
         binding.btnMapHome.setOnClickListener { finish() }
         binding.btnRouteGo.setOnClickListener { runRoute(binding.etDestination.text.toString()) }
