@@ -495,6 +495,13 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         super.onDestroy()
     }
 
+    private fun ensureMicPermission(): Boolean {
+        return if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 102)
+            false
+        } else true
+    }
+
     private fun hasLocationPermission(): Boolean =
         ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -513,6 +520,8 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 101 && hasLocationPermission()) {
             startLocationUpdates()
+        } else if (requestCode == 102 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            voiceManager.startListening()
         }
     }
 
