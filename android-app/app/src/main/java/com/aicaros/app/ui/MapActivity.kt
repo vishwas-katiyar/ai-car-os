@@ -10,7 +10,10 @@ import androidx.appcompat.app.AppCompatActivity
 import com.aicaros.app.actions.ActionExecutor
 import com.aicaros.app.data.PreferencesManager
 import com.aicaros.app.databinding.ActivityMapFullscreenBinding
+import android.speech.tts.TextToSpeech
+import android.webkit.JavascriptInterface
 import org.json.JSONObject
+import java.util.Locale
 
 class MapActivity : AppCompatActivity() {
 
@@ -18,6 +21,7 @@ class MapActivity : AppCompatActivity() {
     private lateinit var prefs: PreferencesManager
     private var pendingQuery: String? = null
     private var pageReady = false
+    private var tts: TextToSpeech? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +56,15 @@ class MapActivity : AppCompatActivity() {
                 pendingQuery?.takeIf { it.isNotBlank() }?.let { q -> runRoute(q) }
             }
         }
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) tts?.language = Locale.getDefault()
+        }
+        binding.fullMapWebView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun speakNav(text: String) {
+                runOnUiThread { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav_tts") }
+            }
+        }, "AndroidBridge")
         val mapHtml = assets.open("map.html").bufferedReader().use { it.readText() }
         binding.fullMapWebView.loadDataWithBaseURL("https://aicaros.app/", mapHtml, "text/html", "UTF-8", null)
 
@@ -76,6 +89,8 @@ class MapActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
         binding.fullMapWebView.destroy()
         super.onDestroy()
     }

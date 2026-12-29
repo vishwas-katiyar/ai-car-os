@@ -107,6 +107,12 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
                 }
             }
         }
+        binding.mapWebView.addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface
+            fun speakNav(text: String) {
+                runOnUiThread { voiceManager.speak(text) }
+            }
+        }, "AndroidBridge")
         val mapHtml = assets.open("map.html").bufferedReader().use { it.readText() }
         binding.mapWebView.loadDataWithBaseURL("https://aicaros.app/", mapHtml, "text/html", "UTF-8", null)
 
@@ -238,39 +244,17 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
 
     private fun toggleMapExpand() {
         isMapExpanded = !isMapExpanded
-        val mapLp = binding.mapCardContainer.layoutParams as LinearLayout.LayoutParams
-        val rightLp = binding.rightPanel.layoutParams as LinearLayout.LayoutParams
-        val fromRight = if (binding.rightPanel.visibility == View.GONE) 0f else rightLp.weight
-        val toRight = if (isMapExpanded) 0f else 1.0f
-        val fromMap = mapLp.weight
-        val toMap = if (isMapExpanded) 2.45f else 1.45f
-
-        if (!isMapExpanded) {
-            binding.rightPanel.visibility = View.VISIBLE
-            binding.rightPanel.alpha = 0f
-            binding.rightPanel.animate().alpha(1f).setDuration(260).start()
-        } else {
-            binding.rightPanel.animate().alpha(0f).setDuration(180).start()
-        }
-
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 320L
-            interpolator = FastOutSlowInInterpolator()
-            addUpdateListener { va ->
-                val f = va.animatedValue as Float
-                mapLp.weight = fromMap + (toMap - fromMap) * f
-                rightLp.weight = fromRight + (toRight - fromRight) * f
-                binding.mapCardContainer.layoutParams = mapLp
-                binding.rightPanel.layoutParams = rightLp
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (isMapExpanded) binding.rightPanel.visibility = View.GONE
-                    if (mapReady) binding.mapWebView.evaluateJavascript("window.onMapResize && window.onMapResize();", null)
-                }
-            })
-            start()
-        }
+        val targetX = if (isMapExpanded) (binding.rightPanel.width + 60f).coerceAtLeast(420f) else 0f
+        binding.rightPanel.animate()
+            .translationX(targetX)
+            .alpha(if (isMapExpanded) 0f else 1f)
+            .setDuration(300L)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .start()
+        binding.btnExpandMap.animate()
+            .rotation(if (isMapExpanded) 180f else 0f)
+            .setDuration(260L)
+            .start()
     }
 
     private fun toggleVoiceResize() {
@@ -312,7 +296,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     private fun setActiveDock(selected: View) {
         val all = listOf(binding.btnDockHome, binding.btnMaps, binding.btnYouTube, binding.btnBrowser, binding.btnPhone)
         all.forEach { v ->
-            v.setBackgroundResource(if (v == selected) R.drawable.bg_squircle_active else R.drawable.bg_squircle_icon)
+            v.setBackgroundResource(if (v == selected) R.drawable.bg_glass_icon_active else R.drawable.bg_glass_icon)
         }
     }
 
@@ -362,7 +346,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             isListening -> R.drawable.bg_assistant_card_active to "#38BDF8"
             currentSpeedKmh > 80 -> R.drawable.bg_hero_voice_speed to "#F59E0B"
             isNightMode() -> R.drawable.bg_hero_voice_night to "#FF7A45"
-            else -> R.drawable.bg_assistant_card to "#38BDF8"
+            else -> R.drawable.bg_glass_assistant to "#38BDF8"
         }
         binding.cardVoice.setBackgroundResource(bgRes)
         binding.voicePulseView.setAccentColor(Color.parseColor(accentHex))

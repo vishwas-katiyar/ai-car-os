@@ -5,163 +5,284 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body, #map {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
+      margin: 0; padding: 0; width: 100%; height: 100%;
       background: #080C12;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
     }
-    .car-beacon {
-      position: relative;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: #38BDF8;
-      border: 3px solid #FFFFFF;
-      box-shadow: 0 0 0 12px rgba(56, 189, 248, 0.24), 0 0 22px rgba(56, 189, 248, 0.9);
+    /* Vehicle navigation arrow */
+    .nav-puck {
+      width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.95));
     }
     .park-dot {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      background: #F59E0B;
-      color: #080C12;
-      font-weight: 800;
-      font-size: 13px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 2px solid #FFFFFF;
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.8);
+      width: 28px; height: 28px; border-radius: 50%;
+      background: #F59E0B; color: #080C12; font-weight: 800; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid #FFFFFF; box-shadow: 0 0 12px rgba(245, 158, 11, 0.8);
     }
     .dest-dot {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #22C55E;
-      border: 3px solid #FFFFFF;
-      box-shadow: 0 0 14px rgba(34, 197, 94, 0.85);
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #22C55E; border: 3px solid #FFFFFF;
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.9);
     }
+
+    /* Waiting GPS Pill */
     #waitingPill {
-      position: fixed;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 950;
-      padding: 9px 16px;
-      border-radius: 999px;
-      background: rgba(11, 16, 24, 0.86);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #E2E8F0;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.2px;
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      z-index: 950; padding: 9px 16px; border-radius: 999px;
+      background: rgba(11, 16, 24, 0.88); border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #E2E8F0; font-size: 12px; font-weight: 600;
     }
+
+    /* Google-Maps-style Top Turn-by-Turn Banner */
+    #turnBanner {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 1100;
+      display: none; align-items: center; gap: 12px;
+      padding: 10px 14px; border-radius: 18px;
+      background: linear-gradient(135deg, #065F46, #047857);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      color: #FFFFFF;
+    }
+    #turnArrow {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; font-weight: 800; flex-shrink: 0;
+    }
+    #turnDist { font-size: 19px; font-weight: 800; line-height: 1.1; }
+    #turnText { font-size: 12px; color: #D1FAE5; margin-top: 2px; line-height: 1.25; }
+
+    /* Compact Style Switcher (bottom-left above ETA bar) */
+    #styleToggle {
+      position: fixed; left: 12px; bottom: 12px; z-index: 1000;
+      display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+      background: rgba(11, 16, 24, 0.85); border: 1px solid rgba(255,255,255,0.16);
+    }
+    .style-btn {
+      border: none; border-radius: 999px; padding: 5px 10px;
+      font-size: 11px; font-weight: 700; color: #94A3B8; background: transparent;
+      cursor: pointer;
+    }
+    .style-btn.active { background: #38BDF8; color: #05070B; }
+
+    /* Bottom Google-Maps-style ETA Strip */
     #routeBanner {
-      position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
-      z-index: 1000;
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 14px;
-      border-radius: 16px;
-      background: rgba(11, 16, 24, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.45);
+      position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 1100;
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 18px;
+      background: rgba(11, 16, 24, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
       color: #F8FAFC;
-      font-size: 13px;
     }
-    #routeBanner .eta { color: #38BDF8; font-weight: 700; font-size: 14px; }
-    #routeBanner .label { color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%; }
+    #etaMain { color: #22C55E; font-weight: 800; font-size: 16px; line-height: 1.1; }
+    #etaSub { color: #94A3B8; font-size: 11px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58vw; }
+    #exitNavBtn {
+      border: none; border-radius: 999px; padding: 7px 14px;
+      background: #EF4444; color: #FFFFFF; font-size: 12px; font-weight: 700;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
   <div id="map"></div>
   <div id="waitingPill">Acquiring live GPS...</div>
+
+  <div id="turnBanner">
+    <div id="turnArrow">↑</div>
+    <div style="min-width:0;">
+      <div id="turnDist">-- m</div>
+      <div id="turnText">Starting navigation...</div>
+    </div>
+  </div>
+
+  <div id="styleToggle">
+    <button class="style-btn active" id="btnDark" onclick="setMapStyle('dark')">Dark</button>
+    <button class="style-btn" id="btnDay" onclick="setMapStyle('day')">Day</button>
+    <button class="style-btn" id="btn3d" onclick="setMapStyle('3d')">3D</button>
+  </div>
+
   <div id="routeBanner">
-    <span class="label" id="routeLabel">Route</span>
-    <span class="eta" id="routeEta">-- min</span>
+    <div style="min-width:0;">
+      <div id="etaMain">-- min</div>
+      <div id="etaSub">-- km · Route</div>
+    </div>
+    <button id="exitNavBtn" onclick="window.clearRoute()">Exit</button>
   </div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
     (function() {
-      const osmRasterFallback = {
+      const osmFallback = {
         version: 8,
-        sources: {
-          osm: {
-            type: 'raster',
-            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            tileSize: 256,
-            attribution: '&copy; OpenStreetMap'
-          }
-        },
+        sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256 } },
         layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
       };
 
       const map = new maplibregl.Map({
         container: 'map',
         style: 'https://tiles.openfreemap.org/styles/liberty',
-        center: [78.9629, 20.5937], // Neutral wide view until real GPS lock
+        center: [78.9629, 20.5937],
         zoom: 4.2,
         pitch: 0,
         attributionControl: false
       });
 
-      map.getCanvasContainer().style.filter = 'invert(92%) hue-rotate(180deg) brightness(95%) contrast(94%)';
+      let currentStyle = 'dark';
+      function applyFilter() {
+        const c = map.getCanvasContainer();
+        c.style.filter = (currentStyle === 'day')
+          ? 'none'
+          : 'invert(92%) hue-rotate(180deg) brightness(95%) contrast(94%)';
+      }
+      applyFilter();
+
+      window.setMapStyle = function(mode) {
+        currentStyle = mode;
+        document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(mode === 'day' ? 'btnDay' : (mode === '3d' ? 'btn3d' : 'btnDark')).classList.add('active');
+        applyFilter();
+        if (mode === '3d') map.easeTo({ pitch: 52, zoom: Math.max(map.getZoom(), 15.5), duration: 450 });
+        else map.easeTo({ pitch: 28, duration: 350 });
+      };
 
       let fellBack = false;
       map.on('error', () => {
         if (!fellBack) {
           fellBack = true;
-          map.setStyle(osmRasterFallback);
+          map.setStyle(osmFallback);
         }
       });
 
       let hasFix = false;
       let carLngLat = null;
+      let prevLngLat = null;
       let followCar = true;
       let carMarker = null;
       let parkMarker = null;
       let destMarker = null;
+      let navSteps = [];
+      let currentStepIdx = 0;
+      let lastSpokenIdx = -1;
 
       map.on('dragstart', () => { followCar = false; });
 
-      window.onMapResize = function() {
-        map.resize();
-      };
+      function speakNative(msg) {
+        try {
+          if (window.AndroidBridge && window.AndroidBridge.speakNav) {
+            window.AndroidBridge.speakNav(msg);
+          }
+        } catch (e) {}
+      }
+
+      function haversineMeters(a, b) {
+        const R = 6371000;
+        const toRad = d => d * Math.PI / 180;
+        const dLat = toRad(b[1] - a[1]);
+        const dLon = toRad(b[0] - a[0]);
+        const s1 = Math.sin(dLat / 2), s2 = Math.sin(dLon / 2);
+        const q = s1 * s1 + Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * s2 * s2;
+        return 2 * R * Math.atan2(Math.sqrt(q), Math.sqrt(1 - q));
+      }
+
+      function bearingDeg(a, b) {
+        const toRad = d => d * Math.PI / 180;
+        const dLon = toRad(b[0] - a[0]);
+        const y = Math.sin(dLon) * Math.cos(toRad(b[1]));
+        const x = Math.cos(toRad(a[1])) * Math.sin(toRad(b[1])) - Math.sin(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.cos(dLon);
+        return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+      }
+
+      function formatDist(m) {
+        return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m';
+      }
+
+      function arrowForStep(step) {
+        const mod = (step.maneuver && step.maneuver.modifier) ? step.maneuver.modifier : '';
+        const type = (step.maneuver && step.maneuver.type) ? step.maneuver.type : '';
+        if (type === 'arrive') return '⚑';
+        if (mod.includes('uturn')) return '↶';
+        if (mod.includes('left')) return '↰';
+        if (mod.includes('right')) return '↱';
+        return '↑';
+      }
+
+      function stepInstruction(step) {
+        const type = (step.maneuver && step.maneuver.type) ? step.maneuver.type : 'continue';
+        const mod = (step.maneuver && step.maneuver.modifier) ? step.maneuver.modifier : '';
+        const road = step.name ? ' onto ' + step.name : '';
+        if (type === 'arrive') return 'Arrive at destination';
+        if (type === 'depart') return 'Head ' + (mod || 'forward') + road;
+        if (type === 'roundabout') return 'Take the roundabout' + road;
+        return ('Turn ' + (mod || 'ahead')).trim() + road;
+      }
+
+      function updateTurnByTurn() {
+        if (!navSteps.length || !carLngLat) return;
+        const step = navSteps[currentStepIdx];
+        if (!step || !step.maneuver || !step.maneuver.location) return;
+        const dist = haversineMeters(carLngLat, step.maneuver.location);
+        const instr = stepInstruction(step);
+
+        document.getElementById('turnArrow').textContent = arrowForStep(step);
+        document.getElementById('turnDist').textContent = formatDist(dist);
+        document.getElementById('turnText').textContent = instr;
+
+        if (dist < 220 && currentStepIdx !== lastSpokenIdx) {
+          lastSpokenIdx = currentStepIdx;
+          speakNative(dist < 60 ? instr : 'In ' + formatDist(dist) + ', ' + instr);
+        }
+        if (dist < 35 && currentStepIdx < navSteps.length - 1) {
+          currentStepIdx++;
+        }
+      }
+
+      window.onMapResize = function() { map.resize(); };
 
       window.updateCarLocation = function(lat, lng, speedKmh) {
         if (!isFinite(lat) || !isFinite(lng)) return;
+        prevLngLat = carLngLat;
         carLngLat = [lng, lat];
         document.getElementById('waitingPill').style.display = 'none';
 
         if (!carMarker) {
           const el = document.createElement('div');
-          el.className = 'car-beacon';
-          carMarker = new maplibregl.Marker({ element: el }).setLngLat(carLngLat).addTo(map);
+          el.className = 'nav-puck';
+          el.innerHTML = '<svg width="32" height="32" viewBox="0 0 32 32"><polygon points="16,2 28,28 16,22 4,28" fill="#38BDF8" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+          carMarker = new maplibregl.Marker({ element: el, rotationAlignment: 'map' }).setLngLat(carLngLat).addTo(map);
         } else {
           carMarker.setLngLat(carLngLat);
+        }
+
+        let heading = null;
+        if (prevLngLat && haversineMeters(prevLngLat, carLngLat) > 4) {
+          heading = bearingDeg(prevLngLat, carLngLat);
+          carMarker.setRotation(heading);
         }
 
         if (!hasFix) {
           hasFix = true;
           followCar = true;
-          map.flyTo({ center: carLngLat, zoom: 15.2, pitch: 35, duration: 900 });
+          map.flyTo({ center: carLngLat, zoom: 15.6, pitch: 40, duration: 850 });
         } else if (followCar) {
-          map.easeTo({ center: carLngLat, duration: 400 });
+          const opts = { center: carLngLat, duration: 400 };
+          if (heading !== null && speedKmh > 6 && navSteps.length > 0) opts.bearing = heading;
+          map.easeTo(opts);
         }
+
+        updateTurnByTurn();
       };
 
       window.recenterCar = function() {
         if (!carLngLat) return;
         followCar = true;
         map.resize();
-        map.flyTo({ center: carLngLat, zoom: 15.5, pitch: 36, duration: 550 });
+        map.flyTo({ center: carLngLat, zoom: 16, pitch: currentStyle === '3d' ? 52 : 40, duration: 500 });
       };
 
       window.setParkingPin = function(lat, lng) {
@@ -173,32 +294,36 @@
       };
 
       window.clearRoute = function() {
+        navSteps = [];
+        currentStepIdx = 0;
+        lastSpokenIdx = -1;
         if (map.getLayer('route-line')) map.removeLayer('route-line');
+        if (map.getLayer('route-casing')) map.removeLayer('route-casing');
         if (map.getSource('route')) map.removeSource('route');
         if (destMarker) { destMarker.remove(); destMarker = null; }
+        document.getElementById('turnBanner').style.display = 'none';
         document.getElementById('routeBanner').style.display = 'none';
+        document.getElementById('styleToggle').style.display = 'flex';
         window.recenterCar();
       };
 
       window.routeToQuery = async function(query) {
         try {
-          const banner = document.getElementById('routeBanner');
-          const label = document.getElementById('routeLabel');
-          const eta = document.getElementById('routeEta');
-          banner.style.display = 'flex';
-          label.textContent = 'Searching: ' + query;
-          eta.textContent = '...';
+          document.getElementById('styleToggle').style.display = 'none';
+          document.getElementById('routeBanner').style.display = 'flex';
+          document.getElementById('etaMain').textContent = 'Searching...';
+          document.getElementById('etaSub').textContent = query;
 
           let geoUrl = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(query);
           if (carLngLat) {
-            const viewbox = `${carLngLat[0]-0.3},${carLngLat[1]+0.3},${carLngLat[0]+0.3},${carLngLat[1]-0.3}`;
-            geoUrl += '&viewbox=' + encodeURIComponent(viewbox);
+            const vb = `${carLngLat[0]-0.4},${carLngLat[1]+0.4},${carLngLat[0]+0.4},${carLngLat[1]-0.4}`;
+            geoUrl += '&viewbox=' + encodeURIComponent(vb);
           }
           const geoResp = await fetch(geoUrl);
           const geoData = await geoResp.json();
           if (!geoData || !geoData.length) {
-            label.textContent = 'Not found: ' + query;
-            eta.textContent = '';
+            document.getElementById('etaMain').textContent = 'Not found';
+            document.getElementById('etaSub').textContent = query;
             return;
           }
 
@@ -212,39 +337,48 @@
           destMarker = new maplibregl.Marker({ element: dEl }).setLngLat([destLng, destLat]).addTo(map);
 
           if (!carLngLat) {
-            label.textContent = shortName;
-            eta.textContent = 'Pinned';
+            document.getElementById('etaMain').textContent = 'Pinned';
+            document.getElementById('etaSub').textContent = shortName;
             map.flyTo({ center: [destLng, destLat], zoom: 14 });
             return;
           }
 
-          const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${carLngLat[0]},${carLngLat[1]};${destLng},${destLat}?overview=full&geometries=geojson`;
+          const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${carLngLat[0]},${carLngLat[1]};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`;
           const routeResp = await fetch(osrmUrl);
           const routeData = await routeResp.json();
           if (routeData && routeData.routes && routeData.routes.length) {
             const r = routeData.routes[0];
             if (map.getLayer('route-line')) map.removeLayer('route-line');
+            if (map.getLayer('route-casing')) map.removeLayer('route-casing');
             if (map.getSource('route')) map.removeSource('route');
+
             map.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: r.geometry } });
-            map.addLayer({
-              id: 'route-line',
-              type: 'line',
-              source: 'route',
-              paint: { 'line-color': '#38BDF8', 'line-width': 6, 'line-opacity': 0.95 }
-            });
+            map.addLayer({ id: 'route-casing', type: 'line', source: 'route', paint: { 'line-color': '#082F49', 'line-width': 11, 'line-opacity': 0.9 } });
+            map.addLayer({ id: 'route-line', type: 'line', source: 'route', paint: { 'line-color': '#38BDF8', 'line-width': 6, 'line-opacity': 1 } });
+
+            navSteps = (r.legs && r.legs[0] && r.legs[0].steps) ? r.legs[0].steps : [];
+            currentStepIdx = navSteps.length > 1 ? 1 : 0;
+            lastSpokenIdx = -1;
+
+            const km = (r.distance / 1000).toFixed(1);
+            const mins = Math.max(1, Math.round(r.duration / 60));
+            const etaDate = new Date(Date.now() + r.duration * 1000);
+            const etaClock = etaDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            document.getElementById('turnBanner').style.display = 'flex';
+            document.getElementById('etaMain').textContent = `${mins} min`;
+            document.getElementById('etaSub').textContent = `${km} km · Arrival ${etaClock} · ${shortName}`;
+
+            updateTurnByTurn();
             followCar = false;
             const bounds = new maplibregl.LngLatBounds();
             r.geometry.coordinates.forEach(c => bounds.extend(c));
-            map.fitBounds(bounds, { padding: 48, duration: 550 });
-            const km = (r.distance / 1000).toFixed(1);
-            const mins = Math.max(1, Math.round(r.duration / 60));
-            label.textContent = shortName;
-            eta.textContent = `${mins} min · ${km} km`;
+            map.fitBounds(bounds, { padding: { top: 82, bottom: 72, left: 32, right: 32 }, duration: 600 });
+            speakNative(`Route ready. ${mins} minutes to ${shortName}.`);
           }
         } catch (e) {
-          document.getElementById('routeBanner').style.display = 'flex';
-          document.getElementById('routeLabel').textContent = 'Route error (check internet)';
-          document.getElementById('routeEta').textContent = '';
+          document.getElementById('etaMain').textContent = 'Route error';
+          document.getElementById('etaSub').textContent = 'Check internet connection';
         }
       };
 

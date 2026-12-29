@@ -1,30 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rootCockpit"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
-    android:orientation="horizontal"
-    android:padding="12dp">
+    android:background="@color/bg_dark">
 
-    <!-- SIGNATURE CARPLAY LEFT STATUS & DOCK RAIL -->
+    <!-- FULL-BLEED 3D MAP EXTENDS UNDER ALL LIQUID GLASS CONTROLS -->
+    <FrameLayout
+        android:id="@+id/mapCardContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <WebView
+            android:id="@+id/mapWebView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
+
+    <!-- FLOATING LEFT LIQUID GLASS STATUS & APP CAPSULE (inset from edges) -->
     <LinearLayout
         android:id="@+id/dockRail"
-        android:layout_width="68dp"
+        android:layout_width="70dp"
         android:layout_height="match_parent"
-        android:background="@drawable/bg_rail_modern"
+        android:layout_gravity="start"
+        android:layout_marginStart="14dp"
+        android:layout_marginVertical="14dp"
+        android:background="@drawable/bg_glass_rail"
+        android:elevation="10dp"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingVertical="12dp">
 
-        <!-- Live Clock + Tiny AI Status Dot -->
         <TextView
             android:id="@+id/tvClock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
-            android:text="13:05"
+            android:text="14:40"
             android:textColor="@color/text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -39,51 +51,51 @@
 
         <ImageButton
             android:id="@+id/btnDockHome"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:background="@drawable/bg_squircle_active"
-            android:contentDescription="Cockpit"
-            android:padding="11dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_glass_icon_active"
+            android:contentDescription="Home"
+            android:padding="12dp"
             android:src="@drawable/ic_home" />
 
         <ImageButton
             android:id="@+id/btnMaps"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_squircle_icon"
+            android:background="@drawable/bg_glass_icon"
             android:contentDescription="Fullscreen Map"
-            android:padding="11dp"
+            android:padding="12dp"
             android:src="@drawable/ic_maps" />
 
         <ImageButton
             android:id="@+id/btnYouTube"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_squircle_icon"
+            android:background="@drawable/bg_glass_icon"
             android:contentDescription="YouTube"
-            android:padding="11dp"
+            android:padding="12dp"
             android:src="@drawable/ic_youtube" />
 
         <ImageButton
             android:id="@+id/btnBrowser"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_squircle_icon"
+            android:background="@drawable/bg_glass_icon"
             android:contentDescription="Browser"
-            android:padding="11dp"
+            android:padding="12dp"
             android:src="@drawable/ic_browser" />
 
         <ImageButton
             android:id="@+id/btnPhone"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_squircle_icon"
+            android:background="@drawable/bg_glass_icon"
             android:contentDescription="Phone"
-            android:padding="11dp"
+            android:padding="12dp"
             android:src="@drawable/ic_phone" />
 
         <View
@@ -93,128 +105,112 @@
 
         <ImageButton
             android:id="@+id/btnSettings"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/bg_squircle_icon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_glass_icon"
             android:contentDescription="Settings"
-            android:padding="10dp"
+            android:padding="12dp"
             android:src="@drawable/ic_settings" />
     </LinearLayout>
 
-    <!-- PRIMARY NAVIGATION MAP CANVAS -->
-    <androidx.cardview.widget.CardView
-        android:id="@+id/mapCardContainer"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_marginHorizontal="12dp"
-        android:layout_weight="1.45"
-        app:cardBackgroundColor="@color/surface_card"
-        app:cardCornerRadius="26dp"
-        app:cardElevation="0dp">
+    <!-- FLOATING TOP-LEFT SPEEDOMETER & GPS PILL (right of dock) -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="98dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_glass_pill"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp">
 
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent">
+        <TextView
+            android:id="@+id/tvSpeed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="0"
+            android:textColor="@color/text_primary"
+            android:textSize="22sp"
+            android:textStyle="bold" />
 
-            <WebView
-                android:id="@+id/mapWebView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="km/h"
+            android:textColor="@color/accent_cyan"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
-            <!-- Floating Speedometer Glass Badge -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|start"
-                android:layout_margin="14dp"
-                android:background="@drawable/bg_hud_glass"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="7dp">
+        <View
+            android:layout_width="1dp"
+            android:layout_height="16dp"
+            android:layout_marginHorizontal="10dp"
+            android:background="#33FFFFFF" />
 
-                <TextView
-                    android:id="@+id/tvSpeed"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="0"
-                    android:textColor="@color/text_primary"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
+        <TextView
+            android:id="@+id/tvCarStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="GPS..."
+            android:textColor="@color/accent_amber"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:text="km/h"
-                    android:textColor="@color/accent_cyan"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+    <!-- FLOATING MAP CONTROLS (Bottom-Left beside Dock, 48dp touch targets) -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="98dp"
+        android:layout_marginBottom="54dp"
+        android:elevation="8dp"
+        android:orientation="horizontal">
 
-            <!-- Floating Live GPS / AI Status Pill -->
-            <TextView
-                android:id="@+id/tvCarStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|end"
-                android:layout_margin="14dp"
-                android:background="@drawable/bg_hud_glass"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="7dp"
-                android:text="GPS..."
-                android:textColor="@color/accent_amber"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+        <ImageButton
+            android:id="@+id/btnRecenter"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_glass_pill"
+            android:contentDescription="Recenter GPS"
+            android:padding="13dp"
+            android:src="@drawable/ic_recenter" />
 
-            <!-- Floating Map Controls (Bottom Right) -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom|end"
-                android:layout_marginEnd="14dp"
-                android:layout_marginBottom="62dp"
-                android:orientation="vertical">
+        <ImageButton
+            android:id="@+id/btnExpandMap"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_glass_pill"
+            android:contentDescription="Hide or Show Widgets"
+            android:padding="13dp"
+            android:src="@drawable/ic_expand" />
+    </LinearLayout>
 
-                <ImageButton
-                    android:id="@+id/btnExpandMap"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:layout_marginBottom="8dp"
-                    android:background="@drawable/bg_hud_glass"
-                    android:contentDescription="Expand Map"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_expand" />
-
-                <ImageButton
-                    android:id="@+id/btnRecenter"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:background="@drawable/bg_hud_glass"
-                    android:contentDescription="Recenter GPS"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_recenter" />
-            </LinearLayout>
-        </FrameLayout>
-    </androidx.cardview.widget.CardView>
-
-    <!-- RIGHT WIDGET STACK: AI CO-PILOT + NOW PLAYING -->
+    <!-- FLOATING RIGHT LIQUID GLASS WIDGET STACK (Slides smoothly off-screen on Expand!) -->
     <LinearLayout
         android:id="@+id/rightPanel"
-        android:layout_width="0dp"
+        android:layout_width="304dp"
         android:layout_height="match_parent"
-        android:layout_weight="1.0"
+        android:layout_gravity="end"
+        android:layout_marginEnd="14dp"
+        android:layout_marginVertical="14dp"
+        android:elevation="10dp"
         android:orientation="vertical">
 
-        <!-- AI CO-PILOT WIDGET CARD -->
+        <!-- LIQUID GLASS AI CO-PILOT CARD -->
         <LinearLayout
             android:id="@+id/cardVoice"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginBottom="12dp"
             android:layout_weight="1.15"
-            android:background="@drawable/bg_assistant_card"
+            android:background="@drawable/bg_glass_assistant"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_horizontal"
@@ -231,7 +227,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:letterSpacing="0.08"
+                    android:letterSpacing="0.09"
                     android:text="AI CO-PILOT"
                     android:textColor="@color/accent_cyan"
                     android:textSize="11sp"
@@ -243,7 +239,7 @@
                     android:layout_height="wrap_content"
                     android:text="READY"
                     android:textColor="@color/accent_amber"
-                    android:textSize="10sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -278,12 +274,12 @@
                 android:id="@+id/tvStatusMessage"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="2"
                 android:text="Ask anything or speak a destination"
-                android:textColor="@color/text_secondary"
+                android:textColor="#D9EBEBF5"
                 android:textSize="12sp" />
 
             <View
@@ -300,51 +296,51 @@
                 <TextView
                     android:id="@+id/btnPresetNav"
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
+                    android:layout_height="36dp"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_modern"
+                    android:background="@drawable/bg_glass_chip"
                     android:gravity="center"
                     android:text="Petrol"
                     android:textColor="@color/text_primary"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/btnFindCar"
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
+                    android:layout_height="36dp"
                     android:layout_marginHorizontal="2dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_modern"
+                    android:background="@drawable/bg_glass_chip"
                     android:gravity="center"
                     android:text="Find Car"
                     android:textColor="@color/text_primary"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/btnPresetYt"
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_modern"
+                    android:background="@drawable/bg_glass_chip"
                     android:gravity="center"
                     android:text="Music"
                     android:textColor="@color/text_primary"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- NOW PLAYING MEDIA WIDGET CARD -->
+        <!-- LIQUID GLASS NOW PLAYING CARD -->
         <LinearLayout
             android:id="@+id/mediaCard"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="0.95"
-            android:background="@drawable/bg_card_carplay"
+            android:background="@drawable/bg_glass_card"
             android:gravity="center_vertical"
             android:orientation="vertical"
             android:padding="14dp">
@@ -378,9 +374,9 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
+                        android:letterSpacing="0.09"
                         android:text="NOW PLAYING"
-                        android:textColor="@color/text_muted"
+                        android:textColor="#99EBEBF5"
                         android:textSize="10sp"
                         android:textStyle="bold" />
 
@@ -406,30 +402,30 @@
 
                 <ImageButton
                     android:id="@+id/btnPrev"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:background="@drawable/bg_media_circle"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_glass_icon"
                     android:contentDescription="Previous"
-                    android:padding="10dp"
+                    android:padding="12dp"
                     android:src="@drawable/ic_prev" />
 
                 <ImageButton
                     android:id="@+id/btnPlayPause"
-                    android:layout_width="54dp"
-                    android:layout_height="54dp"
-                    android:layout_marginHorizontal="18dp"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginHorizontal="16dp"
                     android:background="@drawable/bg_play_white"
                     android:contentDescription="Play or Pause"
-                    android:padding="13dp"
+                    android:padding="14dp"
                     android:src="@drawable/ic_play" />
 
                 <ImageButton
                     android:id="@+id/btnNext"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:background="@drawable/bg_media_circle"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_glass_icon"
                     android:contentDescription="Next"
-                    android:padding="10dp"
+                    android:padding="12dp"
                     android:src="@drawable/ic_next" />
             </LinearLayout>
 
@@ -442,40 +438,43 @@
                 <TextView
                     android:id="@+id/btnMusicSpotify"
                     android:layout_width="0dp"
-                    android:layout_height="28dp"
+                    android:layout_height="30dp"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_modern"
+                    android:background="@drawable/bg_glass_chip"
                     android:gravity="center"
                     android:text="Spotify"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textColor="#D9EBEBF5"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/btnMusicYt"
                     android:layout_width="0dp"
-                    android:layout_height="28dp"
+                    android:layout_height="30dp"
                     android:layout_marginHorizontal="2dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_modern"
+                    android:background="@drawable/bg_glass_chip"
                     android:gravity="center"
                     android:text="YT Music"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textColor="#D9EBEBF5"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/btnMusicDefault"
                     android:layout_width="0dp"
-                    android:layout_height="28dp"
+                    android:layout_height="30dp"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_modern"
+                    android:background="@drawable/bg_glass_chip"
                     android:gravity="center"
                     android:text="Player"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textColor="#D9EBEBF5"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
-</LinearLayout>
+</FrameLayout>
