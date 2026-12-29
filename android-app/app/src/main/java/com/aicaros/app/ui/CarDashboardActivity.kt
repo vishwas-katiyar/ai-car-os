@@ -4,7 +4,6 @@ import android.Manifest
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,17 +11,16 @@ import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.transition.ChangeBounds
-import android.transition.Fade
-import android.transition.TransitionManager
-import android.transition.TransitionSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
@@ -30,6 +28,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.aicaros.app.R
 import com.aicaros.app.actions.ActionExecutor
 import com.aicaros.app.data.PreferencesManager
@@ -91,21 +90,18 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         apiClient = AiApiClient { prefs.backendBaseUrl }
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
 
-        // Embedded dark live map
-        binding.mapWebView.setBackgroundColor(Color.parseColor("#0A1019"))
-        binding.mapWebView.webChromeClient = android.webkit.WebChromeClient()
+        binding.mapWebView.setBackgroundColor(Color.parseColor("#080C12"))
+        binding.mapWebView.webChromeClient = WebChromeClient()
         binding.mapWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 AICarOS/3.0"
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 AICarOS/4.0"
         }
         binding.mapWebView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 mapReady = true
-                if (lastLat != null && lastLng != null) {
-                    binding.mapWebView.evaluateJavascript("window.updateCarLocation($lastLat, $lastLng, $currentSpeedKmh);", null)
-                }
+                pushLastKnownLocationToMap()
                 prefs.getParkingPin()?.let { pin ->
                     binding.mapWebView.evaluateJavascript("window.setParkingPin(${pin.first}, ${pin.second});", null)
                 }
@@ -127,36 +123,26 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             onVoiceError = { err -> runOnUiThread { binding.tvStatusMessage.text = err } }
         )
 
-        // Tactile spring press physics on interactive OS surfaces
-        attachSpringPress(binding.btnDockHome)
-        attachSpringPress(binding.btnMaps)
-        attachSpringPress(binding.btnYouTube)
-        attachSpringPress(binding.btnBrowser)
-        attachSpringPress(binding.btnPhone)
-        attachSpringPress(binding.btnSettings)
-        attachSpringPress(binding.btnPrev)
-        attachSpringPress(binding.btnPlayPause)
-        attachSpringPress(binding.btnNext)
-        attachSpringPress(binding.btnExpandMap)
-        attachSpringPress(binding.btnRecenter)
-        attachSpringPress(binding.btnPresetNav)
-        attachSpringPress(binding.btnFindCar)
-        attachSpringPress(binding.btnPresetYt)
+        listOf(
+            binding.btnDockHome, binding.btnMaps, binding.btnYouTube, binding.btnBrowser,
+            binding.btnPhone, binding.btnSettings, binding.btnPrev, binding.btnPlayPause,
+            binding.btnNext, binding.btnExpandMap, binding.btnRecenter,
+            binding.btnPresetNav, binding.btnFindCar, binding.btnPresetYt,
+            binding.btnMusicSpotify, binding.btnMusicYt, binding.btnMusicDefault
+        ).forEach { attachSpringPress(it) }
 
         binding.cardVoice.setOnClickListener {
             if (ensureMicPermission()) voiceManager.startListening()
         }
-        // Long-press AI card to smoothly expand / restore its vertical height
         binding.cardVoice.setOnLongClickListener {
             toggleVoiceResize()
             true
         }
 
-        // Smooth animated split-screen / fullscreen map resize
         binding.btnExpandMap.setOnClickListener { toggleMapExpand() }
-
         binding.btnRecenter.setOnClickListener {
             if (mapReady) binding.mapWebView.evaluateJavascript("window.recenterCar();", null)
+            startLocationUpdates()
         }
 
         binding.btnDockHome.setOnClickListener {
@@ -180,9 +166,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         binding.btnBrowser.setOnClickListener {
             setActiveDock(binding.btnBrowser)
             if (isSafetyBlocked()) showSafetyToast("Browser paused while driving (>15 km/h)")
-            else {
-                launchSmooth(Intent(this, BrowserActivity::class.java))
-            }
+            else launchSmooth(Intent(this, BrowserActivity::class.java))
         }
         binding.btnPhone.setOnClickListener {
             setActiveDock(binding.btnPhone)
@@ -205,14 +189,12 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             uiHandler.postDelayed({ refreshMediaUi() }, 300)
         }
 
-        binding.btnPresetNav.setOnClickListener { sendToAi("Navigate to nearest petrol pump") }
-        binding.btnPresetYt.setOnClickListener { sendToAi("Open YouTube music") }
-        attachSpringPress(binding.btnMusicSpotify)
-        attachSpringPress(binding.btnMusicYt)
-        attachSpringPress(binding.btnMusicDefault)
         binding.btnMusicSpotify.setOnClickListener { ActionExecutor.openMusicApp(this, "spotify") }
         binding.btnMusicYt.setOnClickListener { ActionExecutor.openMusicApp(this, "ytmusic") }
         binding.btnMusicDefault.setOnClickListener { ActionExecutor.openMusicApp(this, "auto") }
+
+        binding.btnPresetNav.setOnClickListener { sendToAi("Navigate to nearest petrol pump") }
+        binding.btnPresetYt.setOnClickListener { sendToAi("Open YouTube music") }
         binding.btnFindCar.setOnClickListener { openOrSaveParkingPin() }
         binding.btnFindCar.setOnLongClickListener {
             val lat = lastLat
@@ -223,35 +205,35 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
                 Toast.makeText(this, "Parking pin saved on map!", Toast.LENGTH_SHORT).show()
                 voiceManager.speak("Parking location saved.")
             } else {
-                Toast.makeText(this, "Waiting for GPS fix...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Waiting for live GPS fix...", Toast.LENGTH_SHORT).show()
             }
             true
         }
 
         handleTriggerReason(intent)
-        requestLocationIfNeeded()
+        requestLocationPermissionsIfNeeded()
         playBootChoreography()
     }
 
     private fun playBootChoreography() {
-        binding.dockRail.translationX = -90f
+        binding.dockRail.translationX = -80f
         binding.dockRail.alpha = 0f
-        binding.mapCardContainer.scaleX = 0.94f
-        binding.mapCardContainer.scaleY = 0.94f
+        binding.mapCardContainer.scaleX = 0.95f
+        binding.mapCardContainer.scaleY = 0.95f
         binding.mapCardContainer.alpha = 0f
-        binding.cardVoice.translationY = 60f
+        binding.cardVoice.translationY = 50f
         binding.cardVoice.alpha = 0f
-        binding.mediaCard.translationY = 80f
+        binding.mediaCard.translationY = 70f
         binding.mediaCard.alpha = 0f
 
-        binding.dockRail.animate().translationX(0f).alpha(1f)
-            .setDuration(420).setInterpolator(OvershootInterpolator(0.9f)).start()
-        binding.mapCardContainer.animate().scaleX(1f).scaleY(1f).alpha(1f)
-            .setStartDelay(90).setDuration(460).setInterpolator(OvershootInterpolator(0.75f)).start()
-        binding.cardVoice.animate().translationY(0f).alpha(1f)
-            .setStartDelay(160).setDuration(440).setInterpolator(OvershootInterpolator(0.85f)).start()
-        binding.mediaCard.animate().translationY(0f).alpha(1f)
-            .setStartDelay(240).setDuration(460).setInterpolator(OvershootInterpolator(0.85f)).start()
+        binding.dockRail.animate().translationX(0f).alpha(1f).setDuration(380)
+            .setInterpolator(OvershootInterpolator(0.8f)).start()
+        binding.mapCardContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(80).setDuration(420)
+            .setInterpolator(OvershootInterpolator(0.6f)).start()
+        binding.cardVoice.animate().translationY(0f).alpha(1f).setStartDelay(140).setDuration(400)
+            .setInterpolator(OvershootInterpolator(0.75f)).start()
+        binding.mediaCard.animate().translationY(0f).alpha(1f).setStartDelay(210).setDuration(420)
+            .setInterpolator(OvershootInterpolator(0.75f)).start()
     }
 
     private fun toggleMapExpand() {
@@ -259,20 +241,20 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         val mapLp = binding.mapCardContainer.layoutParams as LinearLayout.LayoutParams
         val rightLp = binding.rightPanel.layoutParams as LinearLayout.LayoutParams
         val fromRight = if (binding.rightPanel.visibility == View.GONE) 0f else rightLp.weight
-        val toRight = if (isMapExpanded) 0f else 0.95f
+        val toRight = if (isMapExpanded) 0f else 1.0f
         val fromMap = mapLp.weight
-        val toMap = if (isMapExpanded) 2.3f else 1.35f
+        val toMap = if (isMapExpanded) 2.45f else 1.45f
 
         if (!isMapExpanded) {
             binding.rightPanel.visibility = View.VISIBLE
             binding.rightPanel.alpha = 0f
-            binding.rightPanel.animate().alpha(1f).setDuration(280).start()
+            binding.rightPanel.animate().alpha(1f).setDuration(260).start()
         } else {
             binding.rightPanel.animate().alpha(0f).setDuration(180).start()
         }
 
         ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 340L
+            duration = 320L
             interpolator = FastOutSlowInInterpolator()
             addUpdateListener { va ->
                 val f = va.animatedValue as Float
@@ -296,12 +278,12 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         val voiceLp = binding.cardVoice.layoutParams as LinearLayout.LayoutParams
         val mediaLp = binding.mediaCard.layoutParams as LinearLayout.LayoutParams
         val fromV = voiceLp.weight
-        val toV = if (isVoiceExpanded) 1.85f else 1.25f
+        val toV = if (isVoiceExpanded) 1.75f else 1.15f
         val fromM = mediaLp.weight
-        val toM = if (isVoiceExpanded) 0.55f else 0.92f
+        val toM = if (isVoiceExpanded) 0.55f else 0.95f
 
         ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 300L
+            duration = 280L
             interpolator = FastOutSlowInInterpolator()
             addUpdateListener { va ->
                 val f = va.animatedValue as Float
@@ -318,12 +300,9 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     private fun attachSpringPress(view: View) {
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80).start()
-                }
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80).start()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(190).setInterpolator(OvershootInterpolator(2.0f)).start()
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(180).setInterpolator(OvershootInterpolator(1.8f)).start()
                 }
             }
             false
@@ -333,7 +312,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
     private fun setActiveDock(selected: View) {
         val all = listOf(binding.btnDockHome, binding.btnMaps, binding.btnYouTube, binding.btnBrowser, binding.btnPhone)
         all.forEach { v ->
-            v.setBackgroundResource(if (v == selected) R.drawable.bg_dock_active else R.drawable.bg_dock_idle)
+            v.setBackgroundResource(if (v == selected) R.drawable.bg_squircle_active else R.drawable.bg_squircle_icon)
         }
     }
 
@@ -362,7 +341,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
             Toast.makeText(this, "Saved current spot as your parked car!", Toast.LENGTH_SHORT).show()
             voiceManager.speak("Saved your current spot as your parked car.")
         } else {
-            Toast.makeText(this, "Waiting for GPS fix...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Waiting for live GPS fix...", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -380,10 +359,10 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         binding.voicePulseView.setState(orbState)
 
         val (bgRes, accentHex) = when {
-            isListening -> R.drawable.bg_hero_voice_active to "#00E5FF"
+            isListening -> R.drawable.bg_assistant_card_active to "#38BDF8"
             currentSpeedKmh > 80 -> R.drawable.bg_hero_voice_speed to "#F59E0B"
             isNightMode() -> R.drawable.bg_hero_voice_night to "#FF7A45"
-            else -> R.drawable.bg_hero_voice to "#00D4FF"
+            else -> R.drawable.bg_assistant_card to "#38BDF8"
         }
         binding.cardVoice.setBackgroundResource(bgRes)
         binding.voicePulseView.setAccentColor(Color.parseColor(accentHex))
@@ -418,6 +397,12 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         binding.btnPlayPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
     }
 
+    private fun setAiStatusUi(text: String, dotRes: Int, colorRes: Int) {
+        binding.tvAiBadge.text = text
+        binding.tvAiBadge.setTextColor(ContextCompat.getColor(this, colorRes))
+        binding.viewAiDot.setBackgroundResource(dotRes)
+    }
+
     private fun sendToAi(commandText: String) {
         isThinking = true
         binding.tvVoiceTitle.text = "Thinking..."
@@ -435,10 +420,8 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
                     isThinking = false
                     binding.tvVoiceTitle.text = "Tap to Talk"
                     val isLive = res.mode != "offline_fallback"
-                    binding.tvCarStatus.text = if (isLive) "AI: LIVE" else "AI: FALLBACK"
-                    binding.tvCarStatus.setTextColor(
-                        ContextCompat.getColor(this, if (isLive) R.color.accent_green else R.color.accent_amber)
-                    )
+                    if (isLive) setAiStatusUi("LIVE", R.drawable.bg_live_dot_green, R.color.accent_green)
+                    else setAiStatusUi("FALLBACK", R.drawable.bg_live_dot_amber, R.color.accent_amber)
                     binding.tvStatusMessage.text = res.speech
                     voiceManager.speak(res.speech)
                     refreshAmbientTheme()
@@ -457,8 +440,7 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
                 runOnUiThread {
                     isThinking = false
                     binding.tvVoiceTitle.text = "Tap to Talk"
-                    binding.tvCarStatus.text = "AI: OFFLINE"
-                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_red))
+                    setAiStatusUi("OFFLINE", R.drawable.bg_live_dot_red, R.color.accent_red)
                     binding.tvStatusMessage.text = err
                     refreshAmbientTheme()
                 }
@@ -482,19 +464,16 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         setActiveDock(binding.btnDockHome)
         binding.demoPresetsRow.visibility = if (prefs.showDemoPresets) View.VISIBLE else View.GONE
         uiHandler.post(tickRunnable)
-        startSpeedUpdates()
+        startLocationUpdates()
         apiClient.checkHealth { ok, mode, err ->
             runOnUiThread {
                 if (!ok) {
-                    binding.tvCarStatus.text = "AI: OFFLINE"
-                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_red))
+                    setAiStatusUi("OFFLINE", R.drawable.bg_live_dot_red, R.color.accent_red)
                 } else if (mode == "offline_fallback") {
-                    binding.tvCarStatus.text = "NO API KEY"
-                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_amber))
+                    setAiStatusUi("NO KEY", R.drawable.bg_live_dot_amber, R.color.accent_amber)
                     if (err.isNotBlank()) binding.tvStatusMessage.text = err
                 } else {
-                    binding.tvCarStatus.text = "AI: LIVE"
-                    binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
+                    setAiStatusUi("LIVE", R.drawable.bg_live_dot_green, R.color.accent_green)
                 }
             }
         }
@@ -516,38 +495,78 @@ class CarDashboardActivity : AppCompatActivity(), LocationListener {
         super.onDestroy()
     }
 
-    private fun ensureMicPermission(): Boolean {
-        return if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 102)
-            false
-        } else true
+    private fun hasLocationPermission(): Boolean =
+        ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestLocationPermissionsIfNeeded() {
+        if (!hasLocationPermission()) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                101
+            )
+        }
     }
 
-    private fun requestLocationIfNeeded() {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 101)
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101 && hasLocationPermission()) {
+            startLocationUpdates()
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun startSpeedUpdates() {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+    private fun pushLastKnownLocationToMap() {
+        if (!hasLocationPermission()) return
+        val candidates = listOfNotNull(
+            try { locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null },
+            try { locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) { null },
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try { locationManager.getLastKnownLocation(LocationManager.FUSED_PROVIDER) } catch (_: Exception) { null }
+            } else null
+        )
+        val best = candidates.maxByOrNull { it.time } ?: return
+        applyLocation(best)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startLocationUpdates() {
+        if (!hasLocationPermission()) return
+        pushLastKnownLocationToMap()
+        try {
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, this)
             }
+        } catch (_: Exception) {}
+        try {
+            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2500L, 5f, this)
+            }
+        } catch (_: Exception) {}
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                locationManager.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 1500L, 2f, this)
+            } catch (_: Exception) {}
         }
     }
 
-    override fun onLocationChanged(location: Location) {
+    private fun applyLocation(location: Location) {
         lastLat = location.latitude
         lastLng = location.longitude
         currentSpeedKmh = if (location.hasSpeed()) (location.speed * 3.6f).toInt() else 0
-        binding.tvSpeed.text = "$currentSpeedKmh km/h"
+        binding.tvSpeed.text = "$currentSpeedKmh"
+        binding.tvCarStatus.text = "GPS OK"
+        binding.tvCarStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
         if (mapReady) {
             binding.mapWebView.evaluateJavascript(
                 "window.updateCarLocation(${location.latitude}, ${location.longitude}, $currentSpeedKmh);",
                 null
             )
         }
+    }
+
+    override fun onLocationChanged(location: Location) {
+        applyLocation(location)
     }
 }
