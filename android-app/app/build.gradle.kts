@@ -11,8 +11,8 @@ android {
         applicationId = "com.aicaros.app"
         minSdk = 23
         targetSdk = 34
-        versionCode = 13
-        versionName = "5.0.0"
+        versionCode = 14
+        versionName = "5.1.0"
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH")
